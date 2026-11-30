@@ -608,7 +608,7 @@
           endTime: '02:00',
           dayOfWeekSelect: [6],
         },
-        stillInterval: 500,
+        stillInterval: 200,
         latestVer: '',
         drawerVisible: false,
         drawerClosable: false,
@@ -937,6 +937,7 @@
       this.StillImageInterval();
       this.CheckHomeKit();
       window.addEventListener('resize', this.ResizeEvent.bind(this));
+      document.addEventListener('visibilitychange', this.VisibilityChangeEvent.bind(this));
     },
     methods: {
       ResizeEvent() {
@@ -1161,9 +1162,25 @@
           // eslint-disable-next-line no-console
           console.log('axios.get ./cgi-bin/get_jpeg.cgi', err);
         });
-        if(image && image.data) this.stillImage = window.URL.createObjectURL(new Blob([image.data]));
+        if(image && image.data) {
+          // 前の画像のBlob URLを解放しないとBlobがメモリに溜まり続ける
+          const oldImage = this.stillImage;
+          this.stillImage = window.URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' }));
+          if(oldImage) this.$nextTick(() => window.URL.revokeObjectURL(oldImage));
+        }
         if(this.imageTimeout) clearTimeout(this.imageTimeout);
+        this.imageTimeout = null;
+        // タブが見えていない間は取得を止める（VisibilityChangeEventで再開）
+        if(document.hidden) return;
         this.imageTimeout = setTimeout(this.StillImageInterval.bind(this), this.stillInterval);
+      },
+      VisibilityChangeEvent() {
+        if(document.hidden) {
+          if(this.imageTimeout) clearTimeout(this.imageTimeout);
+          this.imageTimeout = null;
+        } else {
+          this.StillImageInterval();
+        }
       },
       AddSchedule(schedule) {
         this[schedule].push({

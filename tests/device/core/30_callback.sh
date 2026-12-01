@@ -154,6 +154,10 @@ fi
 if [ "$(remote '[ -f /media/mmc/atom-log ] && echo on')" != on ]; then
   # atom_init.sh sends the libcallback log to tools.log only with this file; otherwise tools.log holds old boots
   skip "libcallback: startup" "no /media/mmc/atom-log: the libcallback log goes to the console"
+elif size=$(remote 'ls -ln /media/mmc/tools.log 2> /dev/null' | awk '{ print $5 }') && [ "${size:-0}" -gt 16777216 ]; then
+  # logrotate keeps it under 256KB; a huge file would take very long to read over ssh, and at 4GB
+  # (the FAT32 limit) nothing more is written to it
+  fail "libcallback: startup" "tools.log is ${size} bytes: not rotated, the log is not read"
 else
   boot=$(remote 'zcat /media/mmc/tools.log.1.gz 2> /dev/null; cat /media/mmc/tools.log' |
     awk '/^iCamera_app address:/ { n = 0; } { l[n++] = $0; } END { for(i = 0; i < n; i++) print l[i]; }')

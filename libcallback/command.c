@@ -36,6 +36,7 @@ extern char *Property(int fd, char *tokenPtr);
 extern char *Watermark(int fd, char *tokenPtr);
 extern char *SkipRecordJpeg(int fd, char *tokenPtr);
 extern char *Timestamp(int fd, char *tokenPtr);
+extern char *MotionSkip(int fd, char *tokenPtr);
 //extern char *MemoryAccess(int fd, char *tokenPtr);
 
 char *CommandResBuf[256];
@@ -70,6 +71,7 @@ struct CommandTableSt CommandTable[] = {
   { "watermark",  &Watermark },
   { "skipRecJpeg",&SkipRecordJpeg },
   { "timestamp",  &Timestamp },
+  { "motionSkip", &MotionSkip },
 //  { "mem",        &MemoryAccess },
 };
 

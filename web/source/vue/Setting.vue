@@ -344,6 +344,7 @@
           <h3 v-t="'motionDetect.title'" />
           <SettingSwitch i18n="motionDetect.sensorPeriod" v-model="config.MINIMIZE_ALARM_CYCLE" />
           <SettingSwitch i18n="motionDetect.uploadStop" v-model="config.AWS_VIDEO_DISABLE" />
+          <SettingSelect i18n="motionDetect.frameSkip" v-model="config.MOTION_FRAME_SKIP" :label="['1', '2', '3', '4']" />
 
           <h3 v-t="'videoSpec.title'" />
           <SettingInputNumber i18n="videoSpec.frameRate" :withSwitch="true" :defaultValue="20" :span="3" v-model="config.FRAMERATE" :min="1" :max="30" />
@@ -542,6 +543,7 @@
           BITRATE_MAIN_AVC: 960,   // ch0 H264 HD   Record/Alarm, RTSP AVC Main
           BITRATE_SUB_HEVC: -180,  // ch1 H265 360p MobileApp,    RTSP HEVC Sub
           JPEG_QUALITY: '32',      // ch4/ch5 JPEG snapshots
+          MOTION_FRAME_SKIP: '1',  // motion detection uses 1 of n frames
           BITRATE_MAIN_HEVC: -800, // ch3 H265 HD   MobileApp,    RTSP HEVC Main
           TIMESTAMP_SIZE: '100',
         },
@@ -1451,6 +1453,9 @@
         }
         if(this.config.TIMESTAMP_SIZE !== this.oldConfig.TIMESTAMP_SIZE) {
           execCmds.push(`timestamp ${this.config.TIMESTAMP_SIZE}`);
+        }
+        if(this.config.MOTION_FRAME_SKIP !== this.oldConfig.MOTION_FRAME_SKIP) {
+          execCmds.push(`motionskip ${this.config.MOTION_FRAME_SKIP}`);
         }
         if(this.config.MINIMIZE_ALARM_CYCLE !== this.oldConfig.MINIMIZE_ALARM_CYCLE) {
           execCmds.push(`alarm ${this.config.MINIMIZE_ALARM_CYCLE === 'on' ? '30' : '300'}`);

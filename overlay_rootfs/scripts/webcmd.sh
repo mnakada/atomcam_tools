@@ -78,6 +78,11 @@ do
     echo "$cmd $params $res" >> /var/run/webres
     cmd=""
   fi
+  if [ "$cmd" = "motionskip" ]; then
+    res=`/scripts/cmd motionSkip ${params}`
+    echo "$cmd $params $res" >> /var/run/webres
+    cmd=""
+  fi
   if [ "$cmd" = "skipRecJpeg" ]; then
     res=`/scripts/cmd skipRecJpeg ${params}`
     echo "$cmd $params $res" >> /var/run/webres

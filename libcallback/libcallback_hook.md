@@ -337,7 +337,26 @@ snprintfはWyzeCamではmp4write_start_handler実行後に再度pathが設定さ
 
 
 
-### night_light.c
+### motion_skip.c
+
+##### commandIF
+
+```
+motionSkip [1-4]
+```
+
+動体検知に渡すフレームをn枚に1枚に間引く。引数が無い場合は現在の値を返す。起動時はhack.iniのMOTION_FRAME_SKIPを使う。
+
+##### hook point
+
+```c
+/system/lib/liblocalsdk.so : int local_sdk_video_set_yuv_frame_callback(int ch, int (*callback)(void *frame))
+```
+
+iCamera_app(videoalarmfunc.c)はvideo_alarm_initでch1(640x360)のYUVフレームのcallback(motion_yuv_frame_handle_cb)を登録する。callbackはYの230400byteを動体検知のバッファにコピーしてフレーム数を数え、video_alarm_thread(SDK-ALARM)は40msごとに待って新しいフレームが3枚になると、hl_motion_get_algo_result(PANG-MOTION)で全画素のViBe背景差分を計算する。28fpsでは1秒に約8回になり、ATOM Cam V3CではCPUの約1/4を使う。
+
+ch1のcallbackを包んで、n枚に1枚だけ元のcallbackに渡す。liblocalsdkはchごとにcallbackのリストを持ち、iCamera_appはクラウドに接続するとch1に別のcallbackを追加するので、包むのは起動時に最初に登録されるもの(video_alarm_initのmotion_yuv_frame_handle_cb)だけにして、それ以外はそのまま登録する。video_alarm_threadは3枚を約0.8秒待つとtimeoutのエラーを出すので、nは4まで(28fpsで3枚が0.43秒)。
+
 
 ##### commandIF
 

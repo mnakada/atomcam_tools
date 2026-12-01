@@ -189,6 +189,8 @@ iCamera_appはwww.google.comとdevice-api.atomtech.co.jpの名前解決でネッ
 
 この2つの名前が解決できない時は127.0.0.1を返す。判定はonlineのままになり、クラウドへの接続はすぐに失敗するので、curl.cが検知の通知に応答して記録を続ける。
 
+netserv_get_ip_by_domainはgetaddrinfoに25秒より長くかかって失敗するとtimeoutにする。DNSサーバーが応答しない時(ルーターで外部へのDNSを止めている時など)はgetaddrinfoが2台分で約30秒かかるので、この2つの名前は別のthreadで名前解決して最大5秒待ち、答えが無ければ127.0.0.1を返す。待つのをやめたthreadは終わった時に自分で結果を解放する。
+
 ### gmtime_r.c
 
 ##### hook point
@@ -395,6 +397,18 @@ iCamera_appのtimelapseの完了イベントを検知してstdoutにwebhook用�
 iCamera_appのtimelapseのWebHookを使わないなら不要。
 
 
+
+### resolv_conf.c
+
+##### hook point
+
+```C
+libc : int sprintf(char *str, const char *format, ...)
+```
+
+iCamera_app(netServ.c)はshellのコマンドで/etc/resolv.confにDNSサーバーを書く。netserv_initとstation modeへの切り替えで`echo "# HUALAI DNS #" > /etc/resolv.conf`で中身を消し、DHCPの後にinit_netで固定している8.8.8.8と8.8.4.4を`echo "nameserver %s" >> /etc/resolv.conf`で追加する。そのためudhcpcが同じファイルに書いたDHCPのDNSサーバーが消え、ルーターで外部へのDNSを止めてPi-holeなどを強制しているネットワークでは名前解決ができなくなる。
+
+この2つのformatのsprintfは何もしないコマンド(`:`)を返し、DHCPのDNSサーバーをそのまま使う。
 
 ### setlinebuf.c
 

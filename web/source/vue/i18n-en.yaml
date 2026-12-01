@@ -445,6 +445,9 @@ motionDetect:
       - 1/2
       - 1/3
       - 1/4
+  personDetStop:
+    title: Stop the camera's person detection
+    tooltip: The AtomSwing runs its own person detector all the time, even with the motion alarm and the tracking off in the app. It uses about a fifth of the CPU. Turn this on if an NVR (Frigate, ...) does the detection. The app's person alerts and its tracking stop working while it is on. Applied when you press the save button
 
 videoSpec:
   title: video config

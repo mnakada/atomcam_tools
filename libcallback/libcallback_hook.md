@@ -339,7 +339,34 @@ snprintfはWyzeCamではmp4write_start_handler実行後に再度pathが設定さ
 
 
 
-### motion_skip.c
+### person_detect.c
+
+##### commandIF
+
+```
+personDet [on|off]
+```
+
+カメラの人物検知をoff(停止)/on(通常)にする。引数が無い場合は現在の状態を返す。人物検知のチャンネルが作られる前は`error : not hooked`を返す。起動時はhack.iniの`PERSONDET_DISABLE=on`で停止する。
+
+##### hook point
+
+```c
+/system/lib/libperson_tracker_inf.so : void *Person_TrackerInterfaceInit(void *param)
+/system/lib/libimp.so : int IMP_IVS_CreateChn(int chn, void *handler)
+/system/lib/libimp.so : int IMP_IVS_StartRecvPic(int chn)
+/system/lib/libimp.so : int IMP_IVS_StopRecvPic(int chn)
+/system/lib/libimp.so : int IMP_IVS_PollingResult(int chn, int timeout)
+/system/lib/libimp.so : int IMP_IVS_GetResult(int chn, void **result)
+/system/lib/libimp.so : int IMP_IVS_ReleaseResult(int chn, void *result)
+```
+
+AtomSwingのiCamera_app(persondet/algo_ivs_persondet.c)は、Person_TrackerInterfaceInitで作ったIVSのhandlerをIMP_IVS_CreateChn/RegisterChnでframe sourceにつなぎ、video_alarm_thread(SDK-ALARM)がIMP_IVS_StartRecvPicで開始して、IMP_IVS_PollingResult(timeout 5000ms)/GetResult/ReleaseResultで結果を読む。
+このアルゴリズムは起動時の表で常に有効になっていて、アプリで動体検知、人物検知(PeopertySwitch)、追尾(TrackSwitch)をoffにしても動き続け、スレッド`IVS(5)-ivs_proc`がCPUの17〜19%を使う(4.37.1.166相当のファームウェアで確認)。
+PeopertySwitch/PetsSwitchは検知結果の使い方(クラウド通知のタグと人/ペット分類)を決めるだけで、このIVSの処理は止まらない。
+
+人物検知のチャンネルはPerson_TrackerInterfaceInitが返したhandlerで見分けるので、ほかのIVSのチャンネルには触らない。
+停止中は実際のIMP_IVS_StartRecvPicを呼ばず(動いていればIMP_IVS_StopRecvPicで止め)、PollingResultは500msごとに成功を返し、GetResultは件数0の空の結果を返す。これはアプリが「誰もいない」ときに通る処理と同じなので、video_alarm_threadの状態遷移はエラーにならずに続く。
 
 ##### commandIF
 

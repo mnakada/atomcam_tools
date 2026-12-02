@@ -345,6 +345,7 @@
           <SettingSwitch i18n="motionDetect.sensorPeriod" v-model="config.MINIMIZE_ALARM_CYCLE" />
           <SettingSwitch i18n="motionDetect.uploadStop" v-model="config.AWS_VIDEO_DISABLE" />
           <SettingSelect i18n="motionDetect.frameSkip" v-model="config.MOTION_FRAME_SKIP" :label="['1', '2', '3', '4']" />
+          <SettingSwitch v-if="config.PRODUCT_MODEL === 'ATOM_CAKP1JZJP'" i18n="motionDetect.personDetStop" v-model="config.PERSONDET_DISABLE" />
 
           <h3 v-t="'videoSpec.title'" />
           <SettingInputNumber i18n="videoSpec.frameRate" :withSwitch="true" :defaultValue="20" :span="3" v-model="config.FRAMERATE" :min="1" :max="30" />
@@ -532,6 +533,7 @@
           CRUISE_LIST: '',
           MINIMIZE_ALARM_CYCLE: 'off',
           AWS_VIDEO_DISABLE: 'off',
+          PERSONDET_DISABLE: 'off', // AtomSwing: stop the camera's own person detection
           CUSTOM_ZIP: 'off',
           CUSTOM_ZIP_URL: '',
           MONITORING_NETWORK: 'on',
@@ -1459,6 +1461,9 @@
         }
         if(this.config.MINIMIZE_ALARM_CYCLE !== this.oldConfig.MINIMIZE_ALARM_CYCLE) {
           execCmds.push(`alarm ${this.config.MINIMIZE_ALARM_CYCLE === 'on' ? '30' : '300'}`);
+        }
+        if(this.config.PERSONDET_DISABLE !== this.oldConfig.PERSONDET_DISABLE) {
+          execCmds.push(`persondet ${this.config.PERSONDET_DISABLE === 'on' ? 'off' : 'on'}`);
         }
         if(this.config.AWS_VIDEO_DISABLE !== this.oldConfig.AWS_VIDEO_DISABLE) {
           execCmds.push(`curl upload ${this.config.AWS_VIDEO_DISABLE === 'on' ? 'disable' : 'enable'}`);

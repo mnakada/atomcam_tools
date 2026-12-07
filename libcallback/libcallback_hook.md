@@ -339,6 +339,38 @@ snprintfはWyzeCamではmp4write_start_handler実行後に再度pathが設定さ
 
 
 
+### person_detect.c
+
+##### commandIF
+
+```
+personDet [on|off]
+```
+
+カメラの人物検知をoff(停止)/on(通常)にする。結果は`<on|off> <running|stopped|not started>`で、1語目は設定、2語目は実際のIVSチャンネルの状態(running = 動作中、stopped = 設定またはアプリで停止中、not started = アプリがまだ開始していない)。引数が無い場合は現在の状態を返す。人物検知のチャンネルが無い(作られる前、または人物検知の無い機種)ときは`error : not hooked`を返す。起動時はhack.iniの`PERSONDET_DISABLE=on`で停止する。
+設定はアプリの次のIMP_IVS_PollingResultで反映される(動作中は次の検知結果まで、停止中は最大500ms)。
+
+##### hook point
+
+```c
+/system/lib/libperson_tracker_inf.so : void *Person_TrackerInterfaceInit(void *param)
+/system/lib/libimp.so : int IMP_IVS_CreateChn(int chn, void *handler)
+/system/lib/libimp.so : int IMP_IVS_DestroyChn(int chn)
+/system/lib/libimp.so : int IMP_IVS_StartRecvPic(int chn)
+/system/lib/libimp.so : int IMP_IVS_StopRecvPic(int chn)
+/system/lib/libimp.so : int IMP_IVS_PollingResult(int chn, int timeout)
+/system/lib/libimp.so : int IMP_IVS_GetResult(int chn, void **result)
+/system/lib/libimp.so : int IMP_IVS_ReleaseResult(int chn, void *result)
+```
+
+AtomSwingのiCamera_app(persondet/algo_ivs_persondet.c)は、Person_TrackerInterfaceInitで作ったIVSのhandlerをIMP_IVS_CreateChn/RegisterChnでframe sourceにつなぎ、video_alarm_thread(SDK-ALARM)がIMP_IVS_StartRecvPicで開始して、IMP_IVS_PollingResult(timeout 5000ms)/GetResult/ReleaseResultで結果を読む。
+このアルゴリズムは起動時の表で常に有効になっていて、アプリで動体検知、人物検知(PeopertySwitch)、追尾(TrackSwitch)をoffにしても動き続け、スレッド`IVS(5)-ivs_proc`がCPUの17〜19%を使う(4.37.1.166相当のファームウェアで確認)。
+PeopertySwitch/PetsSwitchは検知結果の使い方(クラウド通知のタグと人/ペット分類)を決めるだけで、このIVSの処理は止まらない。
+
+人物検知のチャンネルはPerson_TrackerInterfaceInitが返したhandlerで見分けるので、ほかのIVSのチャンネルには触らない。IMP_IVS_DestroyChnされたとき、または同じ番号のチャンネルが別のhandlerで作られたときは対象から外す。
+停止中(設定がoffで、アプリがチャンネルを開始している間)は実際のチャンネルを動かさず、PollingResultは500msごとに成功を返し(timeoutがそれより短いときはtimeoutのエラー)、GetResultは件数0の空の結果を返す。これはアプリが「誰もいない」ときに通る処理と同じなので、video_alarm_threadの状態遷移はエラーにならずに続く。それ以外(設定がon、アプリが停止した後、開始の失敗)はすべて実際の関数に渡す。
+実際のIMP_IVS_StartRecvPic/StopRecvPicはアプリのIVSの呼び出し(StartRecvPic、StopRecvPic、PollingResult)の中だけで呼び、commandのスレッドからは呼ばない。そのため結果を待っているPollingResultの下でチャンネルが止まることはない。PollingResultごとに本物か空の結果かを記録し、続くGetResultは同じ方を使う。
+
 ### motion_skip.c
 
 ##### commandIF

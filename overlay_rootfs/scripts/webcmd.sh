@@ -83,6 +83,11 @@ do
     echo "$cmd $params $res" >> /var/run/webres
     cmd=""
   fi
+  if [ "$cmd" = "persondet" ]; then
+    res=`/scripts/cmd personDet ${params}`
+    echo "$cmd $params $res" >> /var/run/webres
+    cmd=""
+  fi
   if [ "$cmd" = "skipRecJpeg" ]; then
     res=`/scripts/cmd skipRecJpeg ${params}`
     echo "$cmd $params $res" >> /var/run/webres

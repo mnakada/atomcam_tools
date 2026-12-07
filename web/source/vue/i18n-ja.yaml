@@ -444,6 +444,9 @@ motionDetect:
       - 1/2
       - 1/3
       - 1/4
+  personDetStop:
+    title: カメラの人物検知を止める
+    tooltip: AtomSwingは、アプリで動体検知や追尾をoffにしていても、カメラ内で人物検知を常に動かしていて、CPUの約1/5を使っています。NVR(Frigateなど)で検知している場合はonにしてください。onの間はアプリの人物の通知と追尾が動きません。設定ボタンを押すと反映されます
 
 videoSpec:
   title: ビデオ設定

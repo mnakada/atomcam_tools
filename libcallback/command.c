@@ -37,6 +37,7 @@ extern char *Watermark(int fd, char *tokenPtr);
 extern char *SkipRecordJpeg(int fd, char *tokenPtr);
 extern char *Timestamp(int fd, char *tokenPtr);
 extern char *MotionSkip(int fd, char *tokenPtr);
+extern char *PersonDet(int fd, char *tokenPtr);
 //extern char *MemoryAccess(int fd, char *tokenPtr);
 
 char *CommandResBuf[256];
@@ -72,6 +73,7 @@ struct CommandTableSt CommandTable[] = {
   { "skipRecJpeg",&SkipRecordJpeg },
   { "timestamp",  &Timestamp },
   { "motionSkip", &MotionSkip },
+  { "personDet",  &PersonDet },
 //  { "mem",        &MemoryAccess },
 };
 

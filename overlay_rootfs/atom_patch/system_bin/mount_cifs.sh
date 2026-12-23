@@ -38,4 +38,4 @@ if [ "$ALARMREC_CIFS" = "on" -o "$PERIODICREC_CIFS" = "on" -o "$TIMELAPSE_CIFS" 
   done
   /bin/busybox rm -f $LOCKFILE
 fi
-exit -1
+exit 1

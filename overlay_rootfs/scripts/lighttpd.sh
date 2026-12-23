@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# cron must not start lighttpd while the init scripts are running: S70lighttpd does it
+[ "$1" = "watchdog" ] && [ ! -f /tmp/boot_done ] && exit 0
+
 if [ "$1" = "off" ]; then
   killall lighttpd > /dev/null 2>&1
   echo `date +"%Y/%m/%d %H:%M:%S"` ": lighttpd stop"

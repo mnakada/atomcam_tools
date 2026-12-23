@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# cron must not start the servers while the init scripts are running: iCamera_app can hang at its startup
+[ "$1" = "watchdog" ] && [ ! -f /tmp/boot_done ] && exit 0
+
 if [ "$1" = "off" -o "$1" = "restart" ]; then
   /scripts/cmd audio 0 off > /dev/null
   /scripts/cmd audio 1 off > /dev/null

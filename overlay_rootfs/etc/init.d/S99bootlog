@@ -3,6 +3,7 @@
 case "$1" in
   start)
     echo $(date +"%Y/%m/%d %H:%M:%S") ": Reboot & Start watchdog" >> /media/mmc/atomhack.log
+    touch /tmp/boot_done # the watchdogs of rtspserver.sh and lighttpd.sh start working
     ip route | awk '/default/ { print $3 }' > /tmp/router_address
   ;;
   stop)

@@ -19,4 +19,17 @@ do
 done
 cp /src/configs/atomcam_defconfig configs/
 make atomcam_defconfig
-make
+
+# The initramfs is embedded in the kernel, and buildroot does not see a change in its sources.
+# Build the kernel again when they differ from those of the last successful build.
+INITRAMFS_STAMP=output/.initramfs_sources.md5
+INITRAMFS_SUM=`cd /src && find initramfs_skeleton buildscripts/make_initramfs.sh ! -name .DS_Store | LC_ALL=C sort | \
+  tar -cf - --no-recursion --mtime=@0 --owner=0 --group=0 -T - | md5sum`
+if [ "$INITRAMFS_SUM" != "`cat $INITRAMFS_STAMP 2> /dev/null`" ] ; then
+  echo "=== initramfs sources changed: rebuild the kernel ==="
+  rm -f $INITRAMFS_STAMP
+  make linux-clean-for-rebuild || exit 1
+fi
+
+make || exit 1
+echo "$INITRAMFS_SUM" > $INITRAMFS_STAMP

@@ -284,7 +284,18 @@ ATOMCam本来のシステムのカメラアプリiCamera_appはuClibc環境で�
 
 # 各種変更時のビルド方法
 
-### initramfs, kernelのconfigを変更した場合
+### initramfsを変更した場合
+
+コンテナの外の`atomcam_tools/`で実行します。
+
+```sh
+make build-local
+```
+
+`initramfs_skeleton/`と`buildscripts/make_initramfs.sh`の変更は`buildscripts/build_all`が検出して、カーネルを自動的にリビルドします。
+コンテナ内で直接`make`する場合は検出されないので、先に`make linux-rebuild`を実行してください。
+
+### kernelのconfigを変更した場合
 
 ```sh
 make linux-rebuild

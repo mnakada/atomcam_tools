@@ -192,7 +192,7 @@ do
     /slide_x/ {
       split(POS, pos, " ");
       x = int(pos[1] * 100 + 0.5);
-      if(pos[3] != 0) x = 35000 - x;
+      if(pos[3] != 0) x = 35500 - x;
       printf("slide_x=%d\n", x);
       next;
     }

@@ -23,7 +23,7 @@ if [ "$1" = "reboot" ] ; then
       v = $2;
     }
     END {
-      if(h == 1) x = 350 - x;
+      if(h == 1) x = 355 - x;
       if(v == 1) y = 180 - y;
       printf("%d %d", x, y);
     }

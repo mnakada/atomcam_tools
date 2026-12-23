@@ -11,11 +11,15 @@ if [ "$1" = "finish" ] ; then
   WEBHOOK_TIMELAPSE_FINISH=$(awk -F "=" '/^WEBHOOK_TIMELAPSE_FINISH *=/ {print $2}' $HACK_INI)
   TIMELAPSE_CIFS_PATH=$(awk -F "=" '/^TIMELAPSE_CIFS_PATH *=/ {print $2}' $HACK_INI)
   (
-    if [ "$TIMELAPSE_CIFS" = "on" ] && /atom_patch/system_bin/mount_cifs.sh ; then
+    CIFS_ERROR=""
+    if [ "$TIMELAPSE_CIFS" = "on" ] && ! /atom_patch/system_bin/mount_cifs.sh ; then
+      # keep the movie on the SD card, it has not been copied anywhere
+      CIFS_ERROR="error"
+      echo "CIFS mount error $2" >> /media/mmc/atomhack.log
+    elif [ "$TIMELAPSE_CIFS" = "on" ] ; then
       CIFSFILE=`date +"time_lapse/$TIMELAPSE_CIFS_PATH.mp4"`
       OUTFILE="/atom/mnt/$HOSTNAME/$CIFSFILE"
       DIR_PATH=${OUTFILE%/*}
-      CIFS_ERROR=""
       for i in 1 2 3 4; do
         [ "$i" = "4" ] && CIFS_ERROR="error" && break;
         mkdir -p $DIR_PATH

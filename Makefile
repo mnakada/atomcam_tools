@@ -1,6 +1,9 @@
 # Makefile
 .SILENT:
 
+# for "set -o pipefail": a failed build must not be hidden by the tee
+SHELL=/bin/bash
+
 BUILDER_IMAGE=$(shell sed -ne 's/^.*image:[ \t]*//p' docker-compose.yml)
 DOCKER_ARCH=-$(subst x86_64,amd64,$(subst aarch64,arm64,$(shell uname -m)))
 
@@ -13,10 +16,10 @@ CONTAINER_NAME=atomcam_tools-builder
 build: _container-system-start
 	$(CONTAINER_CLI) image pull $(BUILDER_IMAGE)
 	$(MAKE) --no-print-directory _container-ensure
-	$(CONTAINER_CLI) exec $(CONTAINER_NAME) /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; $(CONTAINER_CLI) exec $(CONTAINER_NAME) /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
 
 build-local: container-up
-	$(CONTAINER_CLI) exec $(CONTAINER_NAME) /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; $(CONTAINER_CLI) exec $(CONTAINER_NAME) /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
 
 container-up: _container-system-start
 	$(MAKE) --no-print-directory _container-ensure
@@ -44,7 +47,7 @@ _container-ensure:
 	fi
 
 container-build: _container-system-start
-	$(CONTAINER_CLI) build -t $(BUILDER_IMAGE)$(DOCKER_ARCH) . | tee container-build_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; $(CONTAINER_CLI) build -t $(BUILDER_IMAGE)$(DOCKER_ARCH) . | tee container-build_`date +"%Y%m%d_%H%M%S"`.log
 
 docker-build: container-build
 
@@ -62,14 +65,14 @@ DOCKER_COMPOSE=$(shell docker compose version >/dev/null 2>&1 && echo "docker co
 build:
 	-docker pull ${BUILDER_IMAGE} | awk '{ print } /Downloaded newer image/ { system("${DOCKER_COMPOSE} down"); }'
 	${DOCKER_COMPOSE} ls | grep atomcam_tools > /dev/null || ${DOCKER_COMPOSE} up -d
-	${DOCKER_COMPOSE} exec builder /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; ${DOCKER_COMPOSE} exec builder /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
 
 build-local:
 	${DOCKER_COMPOSE} ls | grep atomcam_tools > /dev/null || ${DOCKER_COMPOSE} up -d
-	${DOCKER_COMPOSE} exec builder /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; ${DOCKER_COMPOSE} exec builder /src/buildscripts/build_all | tee rebuild_`date +"%Y%m%d_%H%M%S"`.log
 
 docker-build:
-	docker build -t ${BUILDER_IMAGE}${DOCKER_ARCH} . | tee docker-build_`date +"%Y%m%d_%H%M%S"`.log
+	set -o pipefail; docker build -t ${BUILDER_IMAGE}${DOCKER_ARCH} . | tee docker-build_`date +"%Y%m%d_%H%M%S"`.log
 
 container-build: docker-build
 

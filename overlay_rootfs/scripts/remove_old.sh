@@ -24,7 +24,7 @@ find /media/mmc/time_lapse -depth -type f -name '*.stsz' -mtime +3 -delete
 
 [ "$PERIODICREC_CIFS_REMOVE" != "on" ] && [ "$ALARMREC_CIFS_REMOVE" != "on" ] && [ "$TIMELAPSE_CIFS_REMOVE" != "on" ] && exit 0
 
-/atom_patch/system_bin/mount_cifs.sh || exit -1
+/atom_patch/system_bin/mount_cifs.sh || exit 1
 
 if [ "$ALARMREC_CIFS_REMOVE" = "on" ] && [ "$ALARMREC_CIFS_REMOVE_DAYS" != "" ]; then
   find /atom/mnt/$HOSTNAME/alarm_record -depth -type f -mtime +$ALARMREC_CIFS_REMOVE_DAYS -delete

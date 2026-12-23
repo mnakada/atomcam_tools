@@ -89,9 +89,10 @@ BEGIN {
 
 /alarm_event_handle.*alarmType/ {
   gsub(/^.*alarmType:/, "");
-  if($0 ~ /fire|smoke|co|caution/i) {
+  type = tolower($0);
+  if(type ~ /fire|smoke|co|caution/) {
     OnvifEvent("caution");
-  } else if($0 ~ /sound|audio|cry/i) {
+  } else if(type ~ /sound|audio|cry/) {
     OnvifEvent("sound");
   }
   if(ENV["WEBHOOK_ALARM_INFO"] == "on") Post("recognitionNotify", "\"" $0 "\"");

@@ -64,7 +64,7 @@ char *JpegCapture(int fd, char *tokenPtr) {
     pthread_mutex_unlock(&JpegDataMutex);
     return "OK";
   }
-  if(FirstTask == (LastTask + 1) & JPEG_TASK_MASK) {
+  if(FirstTask == ((LastTask + 1) & JPEG_TASK_MASK)) {
     fprintf(stderr, "[command] jpeg capture error %d\n", fd);
     write(fd, HttpErrorHeader, strlen(HttpErrorHeader));
     CommandResponse(fd, "error : jpeg capture error");
@@ -106,8 +106,11 @@ static int GetJpegData(int fd, int ch, int header) {
   DebugSequence = 15;
   int encoder = chConfig->encoder;
   if(encoder <= 0) fprintf(stderr, "================= encoder:%d =================\n", encoder);
-  if(encoder < 0) goto error1;
   int ret = 0;
+  if(encoder < 0) {
+    ret = -1;
+    goto error1;
+  }
 
   if(IMP_Encoder_StartRecvPic(encoder) < 0) {
     fprintf(stderr, "[command] jpeg err: IMP_Encoder_StartRecvPic(%d) failed\n", encoder);

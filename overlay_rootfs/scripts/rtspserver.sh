@@ -3,6 +3,7 @@
 if [ "$1" = "off" -o "$1" = "restart" ]; then
   /scripts/cmd audio 0 off > /dev/null
   /scripts/cmd audio 1 off > /dev/null
+  /scripts/cmd audio 2 off > /dev/null
   /scripts/cmd video 0 off > /dev/null
   /scripts/cmd video 1 off > /dev/null
   /scripts/cmd video 2 off > /dev/null

@@ -1,6 +1,6 @@
 <template>
   <div @mousemove="MouseMove" @mouseleave="MouseLeave" @mouseup="MouseLeave">
-    <div v-if="distributer !== ''" class="title" :class="'title_' + distributor">
+    <div v-if="distributor !== ''" class="title" :class="'title_' + distributor">
       <div>
         {{ distributor }}Cam Hack
         <span class="version">
@@ -81,25 +81,25 @@
           <SettingSwitch i18n="OtherSettings.timestamp" v-model="property.timestamp" @input="CameraSet('timestamp')" />
           <SettingSwitch i18n="OtherSettings.watermark" v-model="property.watermark" @input="CameraSet('watermark')" />
           <h3 v-t="'AdvancedSettings.title'" />
-          <SettingSlider i18n="AdvancedSettings.contrast" v-model="ISPSettings.cont" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('cont')" />
-          <SettingSlider i18n="AdvancedSettings.brightness" v-model="ISPSettings.bri" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('bri')" />
-          <SettingSlider i18n="AdvancedSettings.saturation" v-model="ISPSettings.sat" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('sat')" />
-          <SettingSlider i18n="AdvancedSettings.sharpness" v-model="ISPSettings.sharp" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('sharp')" />
-          <SettingSlider i18n="AdvancedSettings.sinter" v-model="ISPSettings.sinter" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('sinter')" />
-          <SettingSlider i18n="AdvancedSettings.temper" v-model="ISPSettings.temper" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('temper')" />
-          <SettingSlider i18n="AdvancedSettings.dpc" v-model="ISPSettings.dpc" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('dpc')" />
-          <SettingSlider i18n="AdvancedSettings.drc" v-model="ISPSettings.drc" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('drc')" />
-          <SettingSlider i18n="AdvancedSettings.hilight" v-model="ISPSettings.hilight" :min="0" :max="10" :defaultValue="2" :stemp="1" @input="ISPSet('hilight')" />
-          <SettingSlider i18n="AdvancedSettings.again" v-model="ISPSettings.again" :min="0" :max="255" :defaultValue="205" :stemp="1" @input="ISPSet('again')" />
-          <SettingSlider i18n="AdvancedSettings.dgain" v-model="ISPSettings.dgain" :min="0" :max="255" :defaultValue="64" :stemp="1" @input="ISPSet('dgain')" />
+          <SettingSlider i18n="AdvancedSettings.contrast" v-model="ISPSettings.cont" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('cont')" />
+          <SettingSlider i18n="AdvancedSettings.brightness" v-model="ISPSettings.bri" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('bri')" />
+          <SettingSlider i18n="AdvancedSettings.saturation" v-model="ISPSettings.sat" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('sat')" />
+          <SettingSlider i18n="AdvancedSettings.sharpness" v-model="ISPSettings.sharp" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('sharp')" />
+          <SettingSlider i18n="AdvancedSettings.sinter" v-model="ISPSettings.sinter" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('sinter')" />
+          <SettingSlider i18n="AdvancedSettings.temper" v-model="ISPSettings.temper" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('temper')" />
+          <SettingSlider i18n="AdvancedSettings.dpc" v-model="ISPSettings.dpc" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('dpc')" />
+          <SettingSlider i18n="AdvancedSettings.drc" v-model="ISPSettings.drc" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('drc')" />
+          <SettingSlider i18n="AdvancedSettings.hilight" v-model="ISPSettings.hilight" :min="0" :max="10" :defaultValue="2" :step="1" @input="ISPSet('hilight')" />
+          <SettingSlider i18n="AdvancedSettings.again" v-model="ISPSettings.again" :min="0" :max="255" :defaultValue="205" :step="1" @input="ISPSet('again')" />
+          <SettingSlider i18n="AdvancedSettings.dgain" v-model="ISPSettings.dgain" :min="0" :max="255" :defaultValue="64" :step="1" @input="ISPSet('dgain')" />
           <SettingSwitch i18n="AdvancedSettings.expmode" v-model="ISPSettings.expmode" :label="['auto', 'manual']" @input="ISPSet('expmode')" />
           <div v-if="ISPSettings.expmode === 'auto'">
-            <SettingSlider i18n="AdvancedSettings.aecomp" v-model="ISPSettings.aecomp" :min="0" :max="255" :defaultValue="128" :stemp="1" @input="ISPSet('aecomp')" />
-            <SettingSlider i18n="AdvancedSettings.aeitmin" v-model="ISPSettings.aeitmin" :min="1" :max="ISPSettings.aeitmax" :defaultValue="1" :stemp="1" @input="ISPSet('aeitmin')" />
-            <SettingSlider i18n="AdvancedSettings.aeitmax" v-model="ISPSettings.aeitmax" :min="ISPSettings.aeitmin" :max="1683" :defaultValue="1683" :stemp="1" @input="ISPSet('aeitmax')" />
+            <SettingSlider i18n="AdvancedSettings.aecomp" v-model="ISPSettings.aecomp" :min="0" :max="255" :defaultValue="128" :step="1" @input="ISPSet('aecomp')" />
+            <SettingSlider i18n="AdvancedSettings.aeitmin" v-model="ISPSettings.aeitmin" :min="1" :max="ISPSettings.aeitmax" :defaultValue="1" :step="1" @input="ISPSet('aeitmin')" />
+            <SettingSlider i18n="AdvancedSettings.aeitmax" v-model="ISPSettings.aeitmax" :min="ISPSettings.aeitmin" :max="1683" :defaultValue="1683" :step="1" @input="ISPSet('aeitmax')" />
           </div>
           <div v-else>
-            <SettingSlider i18n="AdvancedSettings.expline" v-model="ISPSettings.expline" :min="1" :max="1683" :defaultValue="1200" :stemp="1" @input="ISPSet('expline')" />
+            <SettingSlider i18n="AdvancedSettings.expline" v-model="ISPSettings.expline" :min="1" :max="1683" :defaultValue="1200" :step="1" @input="ISPSet('expline')" />
           </div>
 
           <div v-if="selectedTab === 'CameraSettings'">
@@ -203,7 +203,7 @@
             <SettingInputNumber i18n="timelapse.fps" :span="3" v-model="config.TIMELAPSE_FPS" :min="1" :max="60" />
             <SettingProgress v-if="timelapseInfo.busy" i18n="timelapse.start" :percentage="timelapseInfo.count * 100 / timelapseInfo.max" :label="timelapseInfo.count.toString() + '/' + timelapseInfo.max.toString()" />
             <SettingDangerButton v-if="timelapseInfo.busy" i18n="timelapse.stop" icon="el-icon-refresh-left" @click="TimelapseAbort">
-              <span v-if="timelapseInfo.abort" v-t="timelapse.stop.comment" />
+              <span v-if="timelapseInfo.abort" v-t="'timelapse.stop.comment'" />
             </SettingDangerButton>
           </div>
         </ElTabPane>
@@ -256,7 +256,7 @@
           <h3 v-t="'HomeKit.title'" />
           <SettingSwitch i18n="HomeKit" :value="(config.RTSP_VIDEO0 == 'on') ? config.HOMEKIT_ENABLE : 'off'" @input="config.HOMEKIT_ENABLE=$event" :disabled="config.RTSP_VIDEO0 !== 'on'" />
           <SettingComment v-if="config.RTSP_VIDEO0 === 'on' && config.RTSP_AUDIO0 !== 'OPUS' && config.RTSP_AUDIO0 !== 'off' && config.HOMEKIT_ENABLE === 'on'" i18n="HomeKit.note" color="red" weight="bold" />
-          <div v-if="homeKitSetupURI !== '' && homekitPairing !== '' && config.RTSP_VIDEO0 === 'on' && config.HOMEKIT_ENABLE === 'on'">
+          <div v-if="homeKitSetupURI !== '' && homeKitPairing !== '' && config.RTSP_VIDEO0 === 'on' && config.HOMEKIT_ENABLE === 'on'">
             <SettingDangerButton v-if="homeKitPairing == 'paired'" i18n="HomeKit.unpair" button="Unpair" icon="el-icon-scissors" :titleOffset="2" @click="UnpairHomeKit" />
             <ElRow v-else>
               <ElCol :offset="9" :span="10">
@@ -714,7 +714,7 @@
       // eslint-disable-next-line no-console
       console.log('config', this.config);
 
-      const res2 = await axios.get(`./cgi-bin/video_isp.cgi?timestamp=$(new Date().valueOf()}`).catch(err => {
+      const res2 = await axios.get(`./cgi-bin/video_isp.cgi?timestamp=${new Date().valueOf()}`).catch(err => {
         // eslint-disable-next-line no-console
         console.log('axios.get ./cgi-bin/video_isp.cgi', err);
         return '';
@@ -1812,7 +1812,7 @@
   }
 
   .latest-updatable {
-    color: 'red';
+    color: red;
     font-size: 1.2em;
     font-weight: 600;
   }

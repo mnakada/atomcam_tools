@@ -1419,13 +1419,14 @@
            (this.config.REBOOT_SCHEDULE !== this.oldConfig.REBOOT_SCHEDULE)) {
           execCmds.push('setCron');
         }
-        if((this.config.STORAGE_SDCARD !== this.oldConfig.STORAGE_SDCARD) ||
+        if((this.config.PERIODICREC_SDCARD !== this.oldConfig.PERIODICREC_SDCARD) ||
+           (this.config.ALARMREC_SDCARD !== this.oldConfig.ALARMREC_SDCARD) ||
            (this.config.STORAGE_SDCARD_DIRECT_WRITE !== this.oldConfig.STORAGE_SDCARD_DIRECT_WRITE)) {
           let periodic = 'ram';
           let alarm = 'ram';
           if(this.config.STORAGE_SDCARD_DIRECT_WRITE === 'on') {
-            if((this.config.STORAGE_SDCARD === 'on') || (this.config.STORAGE_SDCARD === 'record')) periodic = 'sd';
-            if((this.config.STORAGE_SDCARD === 'on') || (this.config.STORAGE_SDCARD === 'alarm')) alarm = 'sd';
+            if(this.config.PERIODICREC_SDCARD === 'on') periodic = 'sd';
+            if(this.config.ALARMREC_SDCARD === 'on') alarm = 'sd';
           }
           execCmds.push(`mp4write ${periodic} ${alarm}`);
         }
@@ -1441,7 +1442,7 @@
         if(parseInt(this.config.BITRATE_MAIN_HEVC) !== parseInt(this.oldConfig.BITRATE_MAIN_HEVC)) {
           execCmds.push(`bitrate 3 ${this.config.BITRATE_MAIN_HEVC < 0 ? 'auto' : this.config.BITRATE_MAIN_HEVC}`);
         }
-        if(parseInt(this.config.PERIODICREC_SKIP_JPEG) !== parseInt(this.oldConfig.PERIODICREC_SKIP_JPEG)) {
+        if(this.config.PERIODICREC_SKIP_JPEG !== this.oldConfig.PERIODICREC_SKIP_JPEG) {
           execCmds.push(`skipRecJpeg ${this.config.PERIODICREC_SKIP_JPEG}`);
         }
         if(this.config.HOSTNAME !== this.oldConfig.HOSTNAME) {
@@ -1514,7 +1515,7 @@
            this.config.RTSP_AUDIO2 !== this.oldConfig.RTSP_AUDIO2) {
           execCmds.push(`onvif ${this.config.ONVIF_ENABLE === 'on' ? 'restart' : 'off'}`);
         }
-        this.RTSPRestart = false;
+        this.rtspRestart = false;
         if(Object.keys(this.config).some(prop => (prop.search(/WEBHOOK/) === 0) && (this.config[prop] !== this.oldConfig[prop]))) {
           execCmds.push('setwebhook');
         }

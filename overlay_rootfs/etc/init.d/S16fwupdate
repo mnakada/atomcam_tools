@@ -7,13 +7,13 @@ flash_copy() {
   size=`awk '{ if($1 == MTD ":") print ("0x" $2)/1024; }' MTD=${1##*/} /proc/mtd`
   echo "flash_copy $1 $2 ${size}"
   dd if=$1 of=/tmp/mtd bs=1k count=${size}
-  [ $? != 0 ] && return
+  [ $? != 0 ] && return 1
 
   flash_eraseall $2
-  [ $? != 0 ] && return
+  [ $? != 0 ] && return 1
 
   flashcp -v /tmp/mtd $2
-  [ $? != 0 ] && return
+  [ $? != 0 ] && return 1
 
   rm -f /tmp/mtd
 }
@@ -24,36 +24,36 @@ flash_update() {
 
   if [ "${FWGRADEUP}" = "kernel+app" ] ; then
     flash_copy /dev/mtd4 /dev/mtd1
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_copy /dev/mtd5 /dev/mtd3
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_eraseall /dev/mtd7
   fi
 
   if [ "${FWGRADEUP}" = "kernel+rootfs" ] ; then
     flash_copy /dev/mtd4 /dev/mtd1
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_copy /dev/mtd5 /dev/mtd2
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_eraseall /dev/mtd7
     rm -f /media/mmc/atom_root.squashfs
   fi
 
   if [ "${FWGRADEUP}" = "kernel" ] ; then
     flash_copy /dev/mtd4 /dev/mtd1
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_eraseall /dev/mtd7
   fi
 
   if [ "${FWGRADEUP}" = "rootfs" ] ; then
     flash_copy /dev/mtd5 /dev/mtd2
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_eraseall /dev/mtd7
   fi
 
   if [ "${FWGRADEUP}" = "app" ] ; then
     flash_copy /dev/mtd5 /dev/mtd3
-    [ $? != 0 ] && return
+    [ $? != 0 ] && return 1
     flash_eraseall /dev/mtd7
   fi
 }

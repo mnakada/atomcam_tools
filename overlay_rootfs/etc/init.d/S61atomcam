@@ -7,6 +7,7 @@
 # /atom/tmp/system/bin -> /atom_patch/system_bin
 # /atom/tmp/system/lib -> /lib
 # /atom/tmp/system/usr/lib -> /usr/lib
+# /atom/tmp/system/etc/ssl -> /etc/ssl (/atom/etc/ssl is a link to it)
 # /atom/bin -> /atom_patch/bin
 # /atom/sbin -> /atom_patch/sbin
 # /atom/etc -> /atom_patch/etc
@@ -24,6 +25,8 @@ case "$1" in
     mount -o bind /lib /atom/tmp/system/lib
     mkdir -p /tmp/system/usr/lib
     mount -o bind /usr/lib /atom/tmp/system/usr/lib
+    mkdir -p /tmp/system/etc/ssl
+    mount -o bind /etc/ssl /atom/tmp/system/etc/ssl
 
     mount -o bind /atom/bin/busybox /atom_patch/bin/busybox
     mount -o bind /atom/bin/hostapd /atom_patch/bin/hostapd
@@ -94,6 +97,7 @@ case "$1" in
     umount /atom/bin/hostapd
     umount /atom_patch/bin/busybox
     umount /atom/bin/busybox
+    umount /atom/tmp/system/etc/ssl
     umount /atom/tmp/system/usr/lib
     umount /atom/tmp/system/lib
     umount /atom/tmp/system/bin/busybox

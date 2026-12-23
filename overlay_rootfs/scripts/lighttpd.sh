@@ -10,13 +10,13 @@ if [ "$1" = "watchdog" ]; then
   pidof lighttpd > /dev/null && exit 0
 fi
 
-HACK_INI=/tmp/hack.ini
-DIGEST=$(awk -F "=" '/^DIGEST *=/ {print $2}' $HACK_INI)
+. /atom_patch/system_bin/load_ini.sh
+load_ini DIGEST
 if [ "$DIGEST" != "" ]; then
-  echo $DIGEST > /etc/lighttpd/user.digest
+  echo "$DIGEST" > /etc/lighttpd/user.digest
   echo 'server.modules += ( "mod_auth" )' > /etc/lighttpd/auth.conf
 else
-  echo $DIGEST > /etc/lighttpd/user.digest
+  echo "$DIGEST" > /etc/lighttpd/user.digest
   echo '#server.modules += ( "mod_auth" )' > /etc/lighttpd/auth.conf
 fi
 

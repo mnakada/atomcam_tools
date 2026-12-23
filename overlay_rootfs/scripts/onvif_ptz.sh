@@ -6,7 +6,7 @@
 # The cam is tiny and Frigate polls GetStatus in a tight loop, so the status hooks are wired
 # straight to the socket in onvif.sh and never come through here; this script is for moves.
 
-HACK_INI=/tmp/hack.ini
+. /atom_patch/system_bin/load_ini.sh
 MOVING_PREFIX=/tmp/onvif_ptz_moving
 CONT_FILE=/tmp/onvif_ptz_cont   # "<h> <v> <speed> <nonce>": the continuous move in flight, h/v = -1/0/1 (right/up = 1)
 CAL_FILE=/tmp/onvif_ptz_cal     # "<h> <v>": direction (+1/-1 in reported pan/tilt) of the SDK's raw command 1
@@ -21,7 +21,8 @@ PRESET_FILE=/media/mmc/onvif_presets.txt
 MAX_PRESETS=32
 HOME_NAME=home
 
-MAX_SPEED=$(awk -F "=" '$1 ~ "^[ \t]*ONVIF_MAX_SPEED[ \t]*$" { gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit }' $HACK_INI 2> /dev/null)
+load_ini ONVIF_MAX_SPEED
+MAX_SPEED=$ONVIF_MAX_SPEED
 case "$MAX_SPEED" in
   [1-9]) ;;
   *) MAX_SPEED=5 ;;

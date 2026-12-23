@@ -10,19 +10,13 @@ if [ "${FILE##/tmp/alarm*.jpg}" != "" -a "${FILE##/tmp/alarm_record*.mp4}" != ""
 fi
 SPATH=${FILE%/*}
 
-HACK_INI=/tmp/hack.ini
-ALARMREC_SCHEDULE=$(awk -F "=" '/^ALARMREC_SCHEDULE *=/ {print $2}' $HACK_INI)
-ALARMREC_CIFS=$(awk -F "=" '/^ALARMREC_CIFS *=/ { gsub(/^\/*/, "", $2);print $2}' $HACK_INI)
-ALARMREC_CIFS_PATH=$(awk -F "=" '/^ALARMREC_CIFS_PATH *=/ { gsub(/^\/*/, "", $2);print $2}' $HACK_INI)
-ALARMREC_SDCARD_PATH=$(awk -F "=" '/^ALARMREC_SDCARD_PATH *=/ { gsub(/^\/*/, "", $2);print $2}' $HACK_INI)
-ALARMREC_SDCARD=$(awk -F "=" '/^ALARMREC_SDCARD *=/ {print $2}' $HACK_INI)
-ALARMREC_SKIP_JPEG=$(awk -F "=" '/^ALARMREC_SKIP_JPEG *=/ {print $2}' $HACK_INI)
-WEBHOOK_URL=$(awk -F "=" '/^WEBHOOK_URL *=/ {print $2}' $HACK_INI)
-[ "$(awk -F "=" '/^WEBHOOK_INSECURE *=/ {print $2}' $HACK_INI)" = "on" ] && INSECURE_FLAG="-k "
-WEBHOOK_ALERM_PICT=$(awk -F "=" '/^WEBHOOK_ALERM_PICT *=/ {print $2}' $HACK_INI)
-WEBHOOK_ALARM_PICT_FINISH=$(awk -F "=" '/^WEBHOOK_ALARM_PICT_FINISH *=/ {print $2}' $HACK_INI)
-WEBHOOK_ALERM_VIDEO=$(awk -F "=" '/^WEBHOOK_ALERM_VIDEO *=/ {print $2}' $HACK_INI)
-WEBHOOK_ALARM_VIDEO_FINISH=$(awk -F "=" '/^WEBHOOK_ALARM_VIDEO_FINISH *=/ {print $2}' $HACK_INI)
+. /tmp/system/bin/load_ini.sh
+load_ini ALARMREC_SCHEDULE ALARMREC_CIFS ALARMREC_CIFS_PATH ALARMREC_SDCARD_PATH ALARMREC_SDCARD \
+  ALARMREC_SKIP_JPEG WEBHOOK_URL WEBHOOK_INSECURE WEBHOOK_ALERM_PICT WEBHOOK_ALARM_PICT_FINISH \
+  WEBHOOK_ALERM_VIDEO WEBHOOK_ALARM_VIDEO_FINISH
+ALARMREC_CIFS_PATH=${ALARMREC_CIFS_PATH#"${ALARMREC_CIFS_PATH%%[!/]*}"}
+ALARMREC_SDCARD_PATH=${ALARMREC_SDCARD_PATH#"${ALARMREC_SDCARD_PATH%%[!/]*}"}
+[ "$WEBHOOK_INSECURE" = "on" ] && INSECURE_FLAG="-k "
 HOSTNAME=`hostname`
 
 if [ "$ALARMREC_SCHEDULE" = "on" ]; then
@@ -99,10 +93,10 @@ TMPFILE="${SPATH}/rm_`cat /proc/sys/kernel/random/uuid`.${FILE##*.}"
   if [ "$WEBHOOK_URL" != "" ]; then
     FILENAME="${HOSTNAME}_`date +"%Y%m%d_%H%M%S"`.${FILE##*.}"
     if [ "$WEBHOOK_ALERM_PICT" = "on" ] && [ "${FILE##*.}" = "jpg" ]; then
-      LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -F "image=@$TMPFILE;filename=${FILENAME};type=image/jpeg" -F "type=image/jpeg" -F "device=${HOSTNAME}" $INSECURE_FLAG $WEBHOOK_URL > /dev/console 2>&1
+      LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -F "image=@$TMPFILE;filename=${FILENAME};type=image/jpeg" -F "type=image/jpeg" -F "device=${HOSTNAME}" $INSECURE_FLAG "$WEBHOOK_URL" > /dev/console 2>&1
     fi
     if [ "$WEBHOOK_ALERM_VIDEO" = "on" ] && [ "${FILE##*.}" = "mp4" ]; then
-      LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -F "video=@$TMPFILE;filename=${FILENAME};type=video/mp4" -F "type=video/mp4" -F "device=${HOSTNAME}" $INSECURE_FLAG $WEBHOOK_URL > /dev/null 2>&1
+      LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -F "video=@$TMPFILE;filename=${FILENAME};type=video/mp4" -F "type=video/mp4" -F "device=${HOSTNAME}" $INSECURE_FLAG "$WEBHOOK_URL" > /dev/null 2>&1
     fi
   fi
   if [ "$FMT" != "" ] ; then
@@ -130,10 +124,10 @@ TMPFILE="${SPATH}/rm_`cat /proc/sys/kernel/random/uuid`.${FILE##*.}"
 
     if [ "$WEBHOOK_URL" != "" ]; then
       if [ "$WEBHOOK_ALARM_PICT_FINISH" = "on" ] && [ "${FILE##*.}" = "jpg" ]; then
-        LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -H "Content-Type: application/json" -d "{\"type\":\"uploadPictureFinish\", \"device\":\"${HOSTNAME}\"${STORAGE}}" $INSECURE_FLAG $WEBHOOK_URL > /dev/null 2>&1
+        LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -H "Content-Type: application/json" -d "{\"type\":\"uploadPictureFinish\", \"device\":\"${HOSTNAME}\"${STORAGE}}" $INSECURE_FLAG "$WEBHOOK_URL" > /dev/null 2>&1
       fi
       if [ "$WEBHOOK_ALARM_VIDEO_FINISH" = "on" ] && [ "${FILE##*.}" = "mp4" ]; then
-        LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -H "Content-Type: application/json" -d "{\"type\":\"uploadVideoFinish\", \"device\":\"${HOSTNAME}\"${STORAGE}}" $INSECURE_FLAG $WEBHOOK_URL > /dev/null 2>&1
+        LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/curl -X POST -m 3 -H "Content-Type: application/json" -d "{\"type\":\"uploadVideoFinish\", \"device\":\"${HOSTNAME}\"${STORAGE}}" $INSECURE_FLAG "$WEBHOOK_URL" > /dev/null 2>&1
       fi
     fi
   fi

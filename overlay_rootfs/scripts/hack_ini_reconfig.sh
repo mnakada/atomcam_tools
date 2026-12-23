@@ -14,6 +14,10 @@ if [ "$CONFIG_VER" = "" ] ; then
     printf("CONFIG_VER=1.0.0\n");
   }
 
+  {
+    VALUE = substr($0, index($0, "=") + 1);
+  }
+
   /^STORAGE_SDCARD *=/ {
     printf("PERIODICREC_SDCARD=%s\n", ($2 == "on" || $2 == "record") ? "on" : "off");
     printf("ALARMREC_SDCARD=%s\n", ($2 == "on" || $2 == "alarm") ? "on" : "off");
@@ -22,7 +26,7 @@ if [ "$CONFIG_VER" = "" ] ; then
   }
 
   /^STORAGE_SDCARD_PATH *=/ {
-    printf("ALARMREC_SDCARD_PATH=%s\n", $2);
+    printf("ALARMREC_SDCARD_PATH=%s\n", VALUE);
     next;
   }
 
@@ -48,8 +52,8 @@ if [ "$CONFIG_VER" = "" ] ; then
   }
 
   /^STORAGE_CIFS_PATH *=/ {
-    printf("PERIODICREC_CIFS_PATH=%s\n", $2);
-    printf("ALARMREC_CIFS_PATH=%s\n", $2);
+    printf("PERIODICREC_CIFS_PATH=%s\n", VALUE);
+    printf("ALARMREC_CIFS_PATH=%s\n", VALUE);
     next;
   }
 
@@ -74,14 +78,14 @@ if [ "$CONFIG_VER" = "" ] ; then
   }
 
   /^RECORDING_LOCAL_SCHEDULE_LIST *=/ {
-    printf("PERIODICREC_SCHEDULE_LIST=%s\n", $2);
-    printf("ALARMREC_SCHEDULE_LIST=%s\n", $2);
+    printf("PERIODICREC_SCHEDULE_LIST=%s\n", VALUE);
+    printf("ALARMREC_SCHEDULE_LIST=%s\n", VALUE);
     next;
   }
 
   /^TIMELAPSE_PATH *=/ {
-    printf("TIMELAPSE_SDCARD_PATH=%s\n", $2);
-    printf("TIMELAPSE_CIFS_PATH=%s\n", $2);
+    printf("TIMELAPSE_SDCARD_PATH=%s\n", VALUE);
+    printf("TIMELAPSE_CIFS_PATH=%s\n", VALUE);
     next;
   }
 

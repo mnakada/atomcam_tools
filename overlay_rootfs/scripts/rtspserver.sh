@@ -19,29 +19,21 @@ if [ "$1" = "off" -o "$1" = "restart" ]; then
   [ "$1" = "off" ] && exit 0
 fi
 
-HACK_INI=/tmp/hack.ini
-RTMP_ENABLE=$(awk -F "=" '/^RTMP_ENABLE *=/ {print $2}' $HACK_INI)
-RTMP_RESTART=$(awk -F "=" '/^RTMP_RESTART *=/ {if($2 > 0) print $2}' $HACK_INI)
-RTSP_VIDEO0=$(awk -F "=" '/^RTSP_VIDEO0 *=/ {print $2}' $HACK_INI)
-RTSP_AUDIO0=$(awk -F "=" '/^RTSP_AUDIO0 *=/ {print $2}' $HACK_INI)
+. /atom_patch/system_bin/load_ini.sh
+load_ini RTMP_ENABLE RTMP_RESTART RTSP_VIDEO0 RTSP_AUDIO0 RTSP_VIDEO1 RTSP_AUDIO1 RTSP_VIDEO2 RTSP_AUDIO2 \
+  RTSP_OVER_HTTP RTSP_AUTH RTSP_USER RTSP_PASSWD HOMEKIT_ENABLE HOMEKIT_SETUP_ID HOMEKIT_DEVICE_ID \
+  HOMEKIT_PIN HOMEKIT_SOURCE RTMP_URL WEBRTC_ENABLE
+[ "$RTMP_RESTART" -gt 0 ] 2> /dev/null || RTMP_RESTART=""
 [ "$RTSP_AUDIO0" = "on" ] && RTSP_AUDIO0="S16_BE"
 AUDIO0="on"
 [ "$RTSP_AUDIO0" = "off" -o "$RTSP_AUDIO0" = "" ] && AUDIO0="off"
 [ "$AUDIO0" = "off" -a "$RTMP_ENABLE" = "on" ] && RTSP_AUDIO0="AAC"
-RTSP_VIDEO1=$(awk -F "=" '/^RTSP_VIDEO1 *=/ {print $2}' $HACK_INI)
-RTSP_AUDIO1=$(awk -F "=" '/^RTSP_AUDIO1 *=/ {print $2}' $HACK_INI)
 [ "$RTSP_AUDIO1" = "on" ] && RTSP_AUDIO1="S16_BE"
 AUDIO1="on"
 [ "$RTSP_AUDIO1" = "off" -o "$RTSP_AUDIO1" = "" ] && AUDIO1="off"
-RTSP_VIDEO2=$(awk -F "=" '/^RTSP_VIDEO2 *=/ {print $2}' $HACK_INI)
-RTSP_AUDIO2=$(awk -F "=" '/^RTSP_AUDIO2 *=/ {print $2}' $HACK_INI)
 [ "$RTSP_AUDIO2" = "on" ] && RTSP_AUDIO2="S16_BE"
 AUDIO2="on"
 [ "$RTSP_AUDIO2" = "off" -o "$RTSP_AUDIO2" = "" ] && AUDIO2="off"
-RTSP_OVER_HTTP=$(awk -F "=" '/^RTSP_OVER_HTTP *=/ {print $2}' $HACK_INI)
-RTSP_AUTH=$(awk -F "=" '/^RTSP_AUTH *=/ {print $2}' $HACK_INI)
-RTSP_USER=$(awk -F "=" '/^RTSP_USER *=/ {print $2}' $HACK_INI)
-RTSP_PASSWD=$(awk -F "=" '/^RTSP_PASSWD *=/ {print $2}' $HACK_INI)
 
 if [ "$1" = "watchdog" ] && [ "$RTMP_ENABLE" = "on" ] && [ "$RTMP_RESTART" != "" ] && [ $(( `date +"%s"` / 60 % RTMP_RESTART )) == 0 ] ; then
   while pidof go2rtc > /dev/null ; do
@@ -91,14 +83,14 @@ if ! pidof v4l2rtspserver > /dev/null ; then
     done
     echo `date +"%Y/%m/%d %H:%M:%S"` ": v4l2rtspserever start"
     [ "$RTSP_OVER_HTTP" = "on" ] && option="-p 8080"
-    [ "$RTSP_AUTH" = "on" -a "$RTSP_USER" != "" -a "$RTSP_PASSWD" != "" ] && option="$option -U $RTSP_USER:$RTSP_PASSWD"
+    [ "$RTSP_AUTH" = "on" -a "$RTSP_USER" != "" -a "$RTSP_PASSWD" != "" ] && credential="$RTSP_USER:$RTSP_PASSWD"
     [ "$RTSP_VIDEO0" = "on" ] && path="/dev/video0,hw:0,0@$RTSP_AUDIO0 "
     [ "$RTSP_VIDEO1" = "on" ] && path="$path /dev/video1,hw:2,0@$RTSP_AUDIO1 "
     [ "$RTSP_VIDEO2" = "on" ] && path="$path /dev/video2,hw:4,0@$RTSP_AUDIO2 "
     # live555 asks for 512 KB per RTSP client socket (custompackages/package/live555/20_client_sndbuf.patch); the kernel
     # clamps that to net.core.wmem_max (default ~200 KB), which a 200 kB keyframe burst would not fit into.
     echo 1048576 > /proc/sys/net/core/wmem_max
-    /usr/bin/v4l2rtspserver $option -C 1 -a S16_LE $path >> /tmp/log/rtspserver.log 2>&1 &
+    /usr/bin/v4l2rtspserver $option ${credential:+-U "$credential"} -C 1 -a S16_LE $path >> /tmp/log/rtspserver.log 2>&1 &
   fi
   while [ "`pidof v4l2rtspserver`" = "" ]; do
     sleep 0.5
@@ -115,15 +107,13 @@ pidof go2rtc > /dev/null && exit 0
 HOMEKIT_CONFIG=/media/mmc/homekit.yaml
 OLD_GO2RTC_CONFIG=/media/mmc/go2rtc.yaml
 GO2RTC_CONFIG=/tmp/go2rtc.yaml
-HOMEKIT_ENABLE=$(awk -F "=" '/^HOMEKIT_ENABLE *=/ {print $2}' $HACK_INI)
-export HOMEKIT_SETUP_ID=$(awk -F "=" '/^HOMEKIT_SETUP_ID *=/ {print $2}' $HACK_INI)
-export HOMEKIT_DEVICE_ID=$(awk -F "=" '/^HOMEKIT_DEVICE_ID *=/ {print $2}' $HACK_INI)
-export HOMEKIT_PIN=$(awk -F "=" '/^HOMEKIT_PIN *=/ {print $2}' $HACK_INI)
-export HOMEKIT_SOURCE=$(awk -F "=" '/^HOMEKIT_SOURCE *=/ {print $2}' $HACK_INI)
+export HOMEKIT_SETUP_ID
+export HOMEKIT_DEVICE_ID
+export HOMEKIT_PIN
+export HOMEKIT_SOURCE
 export HOMEKIT_NAME=`hostname`
-export RTMP_URL=$(awk -F "=" '/^RTMP_URL *=/ {print $2}' $HACK_INI)
+export RTMP_URL
 [ "$RTMP_ENABLE" = "on" -a "$RTMP_URL" != "" ] && export PUBLISH="publish"
-WEBRTC_ENABLE=$(awk -F "=" '/^WEBRTC_ENABLE *=/ {print $2}' $HACK_INI)
 [ "$WEBRTC_ENABLE" = "on" ] && export WEBRTC_LISTEN=":8555/tcp"
 
 [ "$HOMEKIT_SOURCE" = "" ] && exit 0

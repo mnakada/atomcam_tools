@@ -6,11 +6,15 @@ mkdir -p /tmp/log
 [ -f /media/mmc/timelapse_hook.sh ] && TIMELAPSE_HOOK="on"
 awk '
 BEGIN {
-  FS = "=";
-  while(getline < HACK_INI) {
-    ENV[$1]=$2;
+  while((getline line < HACK_INI) > 0) {
+    pos = index(line, "=");
+    if(pos) ENV[substr(line, 1, pos - 1)] = substr(line, pos + 1);
   }
-  FS = " ";
+  close(HACK_INI);
+  WEBHOOK_URL = ENV["WEBHOOK_URL"];
+  # quoted for the shell
+  gsub(/\x27/, "\x27\"\x27\"\x27", WEBHOOK_URL);
+  WEBHOOK_URL = "\x27" WEBHOOK_URL "\x27";
   "hostname" | getline HOSTNAME;
   close("hostname");
   logDisable = 1;
@@ -101,9 +105,9 @@ BEGIN {
 function Post(event, data) {
   if(ENV["WEBHOOK_URL"] == "") return;
   if(data == "") {
-    system("curl -X POST -m 3 -H \x27Content-Type: application/json\x27 -d \x27{\"type\":\"" event "\", \"device\":\"" HOSTNAME "\"}\x27 " INSECURE_FLAG ENV["WEBHOOK_URL"] " > /dev/null 2>&1");
+    system("curl -X POST -m 3 -H \x27Content-Type: application/json\x27 -d \x27{\"type\":\"" event "\", \"device\":\"" HOSTNAME "\"}\x27 " INSECURE_FLAG WEBHOOK_URL " > /dev/null 2>&1");
   } else {
-    system("curl -X POST -m 3 -H \x27Content-Type: application/json\x27 -d \x27{\"type\":\"" event "\", \"device\":\"" HOSTNAME "\", \"data\":" data "}\x27 " INSECURE_FLAG ENV["WEBHOOK_URL"] " > /dev/null 2>&1");
+    system("curl -X POST -m 3 -H \x27Content-Type: application/json\x27 -d \x27{\"type\":\"" event "\", \"device\":\"" HOSTNAME "\", \"data\":" data "}\x27 " INSECURE_FLAG WEBHOOK_URL " > /dev/null 2>&1");
   }
 }
 

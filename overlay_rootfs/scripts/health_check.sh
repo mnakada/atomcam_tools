@@ -1,10 +1,7 @@
 #!/bin/sh
 
-HACK_INI=/tmp/hack.ini
-MONITORING_NETWORK=$(awk -F "=" '/^MONITORING_NETWORK *=/ {print $2}' $HACK_INI)
-MONITORING_REBOOT=$(awk -F "=" '/^MONITORING_REBOOT *=/ {print $2}' $HACK_INI)
-HEALTHCHECK=$(awk -F "=" '/^HEALTHCHECK *=/ {print $2}' $HACK_INI)
-HEALTHCHECK_PING_URL=$(awk -F "=" '/^HEALTHCHECK_PING_URL *=/ {print $2}' $HACK_INI)
+. /atom_patch/system_bin/load_ini.sh
+load_ini MONITORING_NETWORK MONITORING_REBOOT HEALTHCHECK HEALTHCHECK_PING_URL
 
 for retry in 0 1 2 3 4 5; do
   ifconfig | grep 'Link encap:' | grep -v Loopback || break
@@ -17,7 +14,7 @@ for retry in 0 1 2 3 4 5; do
   fi
   if [ "$ROUTER" != "" ] && ping -c 1 $ROUTER > /dev/null ; then
     if [ "$HEALTHCHECK" = "on" -a "$HEALTHCHECK_PING_URL" != "" ] ; then
-      RES=`curl --ipv4 --max-time 5 --retry 3 --retry-delay 1 --location --silent --show-error --output /dev/null --write-out "%{http_code}" $HEALTHCHECK_PING_URL`
+      RES=`curl --ipv4 --max-time 5 --retry 3 --retry-delay 1 --location --silent --show-error --output /dev/null --write-out "%{http_code}" "$HEALTHCHECK_PING_URL"`
       echo $(date +"%Y/%m/%d %H:%M:%S : ") $RES >> /media/mmc/healthcheck.log
     fi
     exit 0

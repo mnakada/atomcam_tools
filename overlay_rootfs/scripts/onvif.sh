@@ -1,6 +1,6 @@
 #!/bin/sh
 
-HACK_INI=/tmp/hack.ini
+. /atom_patch/system_bin/load_ini.sh
 CONF=/tmp/onvif_simple_server.conf
 LOG_DIR=/tmp/log
 LOG=$LOG_DIR/onvif.log
@@ -14,11 +14,6 @@ log()
 {
   mkdir -p $LOG_DIR
   echo `date +"%Y/%m/%d %H:%M:%S"` ": $*" >> $LOG
-}
-
-get_ini()
-{
-  awk -F "=" -v key="$1" '$1 ~ "^[ \t]*" key "[ \t]*$" { gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit }' $HACK_INI
 }
 
 active_if()
@@ -53,13 +48,10 @@ if [ "$1" = "off" -o "$1" = "restart" ]; then
   [ "$1" = "off" ] && exit 0
 fi
 
-ONVIF_ENABLE=$(get_ini ONVIF_ENABLE)
+load_ini ONVIF_ENABLE RTSP_VIDEO0 RTSP_AUDIO0 RTSP_VIDEO1 RTSP_VIDEO2 RTSP_OVER_HTTP RTSP_AUTH RTSP_USER \
+  RTSP_PASSWD ONVIF_USER ONVIF_PASSWD ONVIF_MAIN_STREAM
 [ "$1" != "on" -a "$1" != "restart" -a "$ONVIF_ENABLE" != "on" ] && exit 0
 
-RTSP_VIDEO0=$(get_ini RTSP_VIDEO0)
-RTSP_AUDIO0=$(get_ini RTSP_AUDIO0)
-RTSP_VIDEO1=$(get_ini RTSP_VIDEO1)
-RTSP_VIDEO2=$(get_ini RTSP_VIDEO2)
 [ "$RTSP_VIDEO0" = "on" -o "$RTSP_VIDEO1" = "on" -o "$RTSP_VIDEO2" = "on" ] || {
   log "onvif requires at least one RTSP stream"
   exit 0
@@ -84,21 +76,14 @@ MODEL=$(awk -F "=" '/^PRODUCT_MODEL *=/ { gsub(/^[ \t]+|[ \t]+$/, "", $2); print
 SERIAL=$(awk -F "=" '/^(CONFIG_INFO|NETRELATED_MAC) *=/ { gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit }' /atom/configs/.product_config 2> /dev/null)
 [ "$SERIAL" = "" ] && SERIAL="$HOSTNAME"
 
-RTSP_OVER_HTTP=$(get_ini RTSP_OVER_HTTP)
 RTSP_PORT=8554
 [ "$RTSP_OVER_HTTP" = "on" ] && RTSP_PORT=8080
 
-RTSP_AUTH=$(get_ini RTSP_AUTH)
-RTSP_USER=$(get_ini RTSP_USER)
-RTSP_PASSWD=$(get_ini RTSP_PASSWD)
 AUTH=""
 if [ "$RTSP_AUTH" = "on" -a "$RTSP_USER" != "" -a "$RTSP_PASSWD" != "" ]; then
   AUTH="$RTSP_USER:$RTSP_PASSWD@"
 fi
 
-ONVIF_USER=$(get_ini ONVIF_USER)
-ONVIF_PASSWD=$(get_ini ONVIF_PASSWD)
-ONVIF_MAIN_STREAM=$(get_ini ONVIF_MAIN_STREAM)
 [ "$ONVIF_MAIN_STREAM" = "" ] && ONVIF_MAIN_STREAM=avc
 
 audio_encoder()

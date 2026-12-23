@@ -7,9 +7,9 @@
 #    follow <wait> <timeout> [<speed>] If an object is detected, follow it.
 #    sleep <wait>  Sleep.
 
-HACK_INI=/tmp/hack.ini
-CRUISE=$(awk -F "=" '/^CRUISE *=/ {print $2}' $HACK_INI)
-CRUISE_LIST=$(awk -F "=" '/^CRUISE_LIST *=/ {gsub(/^ */, "", $2);gsub(/ *; */, ";", $2);print $2}' $HACK_INI)
+. /atom_patch/system_bin/load_ini.sh
+load_ini CRUISE CRUISE_LIST
+CRUISE_LIST=$(echo "$CRUISE_LIST" | sed -e 's/ *; */;/g')
 [ "$CRUISE" != "on" ] && exit 0
 
 PRODUCT_CONFIG=/atom/configs/.product_config

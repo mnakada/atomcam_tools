@@ -707,7 +707,7 @@
 
       this.oldConfig = (res?.data ?? '').split('\n').reduce((d, l) => {
         const name = l.split(/[ \t=]/)[0].trim();
-        if(d[name] != null) d[name] = l.replace(new RegExp(name + '[ \t=]*'), '').trim();
+        if(d[name] != null) d[name] = l.replace(new RegExp(name + '[ \t]*=?'), '').trim();
         return d;
       }, Object.assign({}, this.config));
       this.config = Object.assign({}, this.oldConfig);

@@ -162,9 +162,9 @@ do
     cmd=""
   fi
   if [ "$cmd" = "update" -a "$UPDATE_SEQ" = "" ]; then
-    HACK_INI=/tmp/hack.ini
-    CUSTOM_ZIP=$(awk -F "=" '/^CUSTOM_ZIP *=/ {print $2}' $HACK_INI)
-    ZIP_URL=$(awk -F "=" '/^CUSTOM_ZIP_URL *=/ {print $2}' $HACK_INI)
+    . /atom_patch/system_bin/load_ini.sh
+    load_ini CUSTOM_ZIP CUSTOM_ZIP_URL
+    ZIP_URL=$CUSTOM_ZIP_URL
     if [ "$CUSTOM_ZIP" = "off" ] || [ "$ZIP_URL" = "" ]; then
       latest=`curl -w "%{redirect_url}" -s -o /dev/null https://github.com/mnakada/atomcam_tools/releases/latest`
       ZIP_URL="https://github.com/mnakada/atomcam_tools/releases/download/${latest##*tag/}/atomcam_tools.zip"
@@ -174,7 +174,7 @@ do
     echo "0" > /tmp/update_status
     (
       cd /media/mmc/update;
-      curl -H 'Cache-Control: no-cache, no-store' -H 'Pragma: no-cache' -L -o atomcam_tools.zip $ZIP_URL 2>&1 | awk 'BEGIN { RS="\r"; } /Total/ { next; } { printf("%d\n", $3) > "/tmp/update_status"; close("/tmp/update_status"); }'
+      curl -H 'Cache-Control: no-cache, no-store' -H 'Pragma: no-cache' -L -o atomcam_tools.zip "$ZIP_URL" 2>&1 | awk 'BEGIN { RS="\r"; } /Total/ { next; } { printf("%d\n", $3) > "/tmp/update_status"; close("/tmp/update_status"); }'
       /scripts/cmd timelapse stop > /dev/null
       sleep 3
       killall -SIGUSR2 iCamera_app

@@ -1,6 +1,6 @@
 #!/bin/sh
-HACK_INI=/tmp/hack.ini
-REBOOT=$(awk -F "=" '/^REBOOT *=/ {print $2}' $HACK_INI)
+. /atom_patch/system_bin/load_ini.sh
+load_ini REBOOT
 
 if [ "$REBOOT" = "on" ]; then
   /scripts/cmd timelapse stop

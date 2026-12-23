@@ -4,7 +4,7 @@ EVENT_DIR=/tmp/onvif_notify_server
 LOG_DIR=/tmp/log
 LOG=$LOG_DIR/onvif_event.log
 PID=/var/run/onvif_event.pid
-HACK_INI=/tmp/hack.ini
+. /atom_patch/system_bin/load_ini.sh
 
 log()
 {
@@ -41,14 +41,10 @@ clear_event()
   log "clear $file"
 }
 
-get_ini()
-{
-  awk -F "=" -v key="$1" '$1 ~ "^[ \t]*" key "[ \t]*$" { gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit }' $HACK_INI
-}
-
 all_as_motion()
 {
-  [ "$(get_ini ONVIF_EVENT_ALL_AS_MOTION)" != "off" ]
+  load_ini ONVIF_EVENT_ALL_AS_MOTION
+  [ "$ONVIF_EVENT_ALL_AS_MOTION" != "off" ]
 }
 
 trigger()

@@ -22,6 +22,8 @@ do
   fi
   if [ "$cmd" = "setCron" ]; then
     /scripts/set_crontab.sh
+    echo "$cmd OK" >> /var/run/webres
+    cmd=""
   fi
   if [ "$cmd" = "setwebhook" ]; then
     kill `ps -l | awk '/ps -l/ { next } /webhook.sh/ { print $3 } /awk  BEGIN/ { print $3 }'`
@@ -218,6 +220,6 @@ do
     cmd=""
   fi
   if [ "$cmd" != "" ]; then
-    echo "$cmd $param : syntax error" >> /var/run/webres
+    echo "$cmd $params : syntax error" >> /var/run/webres
   fi
 done

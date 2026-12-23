@@ -67,8 +67,14 @@ BEGIN {
   if(ENV["WEBHOOK_ALARM_EVENT"] == "on") Post("alarmEvent");
 }
 
+# The kind of the alarm is in the alarmType line right after the timestamp line, so the ONVIF event
+# waits for it. Without an alarmType line it is sent as motion after 5 other lines.
+onvifWait && !/alarm_event_handle.*(timestamp|alarmType)/ {
+  if(--onvifWait == 0) OnvifEvent("motion");
+}
+
 /alarm_event_handle.*timestamp/ {
-  OnvifEvent("motion");
+  onvifWait = 5;
   if(ENV["WEBHOOK_ALARM_EVENT"] == "on") Post("alarmEvent");
 }
 
@@ -89,11 +95,16 @@ BEGIN {
 
 /alarm_event_handle.*alarmType/ {
   gsub(/^.*alarmType:/, "");
+  onvifWait = 0;
+  # iCamera_app of ATOMCam2 and ATOMSwing prints a number:
+  #   1: motion, 2: sound, 4: smoke alarm sound, 5: CO alarm sound
   type = tolower($0);
-  if(type ~ /fire|smoke|co|caution/) {
+  if(type ~ /^[45][^0-9]*$|fire|smoke|co|caution/) {
     OnvifEvent("caution");
-  } else if(type ~ /sound|audio|cry/) {
+  } else if(type ~ /^2[^0-9]*$|sound|audio|cry/) {
     OnvifEvent("sound");
+  } else {
+    OnvifEvent("motion");
   }
   if(ENV["WEBHOOK_ALARM_INFO"] == "on") Post("recognitionNotify", "\"" $0 "\"");
 }

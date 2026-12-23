@@ -739,6 +739,17 @@ URLが自己証明書等の認証されていない証明書を提示しても�
 
 動体検知の認識情報取得時に通知URLに type: recognitionNotify, data: recognition data をpostします。
 
+ATOMCam2とATOMCamSwingでは、検知の種類がdataに番号の文字列（例: "2"）で入ります。
+
+| data | 検知の種類 |
+| --- | --- |
+| "1" | 動体 |
+| "2" | サウンド |
+| "4" | 火災警報機の音 |
+| "5" | CO警報機の音 |
+
+type: alarmEvent は、どの種類の検知でもpostされます。
+
 ##### - 動体検知録画終了
 
 動体検知での録画が終了した時に通知URLに type: uploadVideoFinish をpostします。

@@ -59,8 +59,8 @@ if [ -f /rootfs/update/factory_t31_ZMC6tiIDQN ] ; then
 fi
 
 if [ -f /rootfs/rootfs_hack.squashfs -a -f /rootfs/rootfs_hack.ext2 ] ; then
-  fsize=`ls -l /rootfs/update/rootfs_hack.squashfs  | { read _ _ _ _ size _ && echo $size; }`
-  bsize=`hexdump -s 0x28 -n 4 -e '1/4 "%d\n"' /rootfs/update/rootfs_hack.squashfs`
+  fsize=`ls -l /rootfs/rootfs_hack.squashfs  | { read _ _ _ _ size _ && echo $size; }`
+  bsize=`hexdump -s 0x28 -n 4 -e '1/4 "%d\n"' /rootfs/rootfs_hack.squashfs`
   psize=$((($bsize + 4095) / 4096 * 4096))
   if [ "$fsize" = "$psize" ]; then
     rm -rf /rootfs/rootfs_hack.ext2

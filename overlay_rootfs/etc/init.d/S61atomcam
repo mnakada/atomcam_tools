@@ -53,6 +53,7 @@ case "$1" in
     fi
     [ -f /media/mmc/atom-debug ] && exit 0
     
+    # wait up to 30 seconds (0.5s x 60) for libcallback, then reboot
     count=0
     while :
     do
@@ -60,7 +61,7 @@ case "$1" in
       [ "$res" = "on" -o "$res" = "off" ] && echo "=== libcallback OK ====" && break;
       sleep 0.5
       let count++
-      if [ 20 -le $count ] ; then
+      if [ 60 -le $count ] ; then
         echo "=== libcallback error ==="
         sync
         sync

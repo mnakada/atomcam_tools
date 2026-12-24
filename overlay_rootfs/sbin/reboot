@@ -1,0 +1,9 @@
+#!/bin/sh
+#
+# reboot, and a forced reboot if it has not happened after 30 seconds (/scripts/force_reboot.sh)
+
+case " $* " in
+  *" -f "*) ;;
+  *) /scripts/force_reboot.sh ;;
+esac
+exec /bin/busybox reboot "$@"

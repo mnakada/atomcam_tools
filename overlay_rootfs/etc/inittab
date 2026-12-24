@@ -19,6 +19,8 @@
 # The getty on the serial port is started by /etc/init.d/S54serial
 
 # Stuff to do before rebooting
+# (force_reboot.sh returns at once, and reboots by force if the lines after it hang)
+::shutdown:/scripts/force_reboot.sh
 ::shutdown:/etc/init.d/rcK
 ::shutdown:/sbin/swapoff -a
 ::shutdown:/bin/umount -a -r

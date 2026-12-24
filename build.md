@@ -114,7 +114,7 @@ AtomCamの起動シーケンスは以下の通りです:
 1. `/sbin/init`が`inittab`に従って`/etc/init.d/rcS`を起動
 2. `rcS`が`/etc/init.d/S*`を順番に実行
 3. `/etc/init.d`の実行
-- **シリアル接続時:** gettyでログインプロンプトが表示
+- **シリアル接続時:** SD-Cardのルートに空のファイル`serial-console`を置いておくと、gettyでログインプロンプトが表示（`/etc/init.d/S54serial`）
 - **AtomCam:** 背面LEDが青点滅から青点灯に変わるとSSHログイン可能
 
 

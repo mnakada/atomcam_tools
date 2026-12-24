@@ -1,0 +1,26 @@
+#!/bin/sh
+#
+# Login prompt on the serial port, only with /media/mmc/serial-console on the SD-Card
+#
+# It is not started from inittab: with noise on the RX pin getty exits and init starts it again every second,
+# and init itself hung after about 1000 times (no more reaping of zombies, and no reaction to reboot).
+#
+
+case "$1" in
+  start)
+    [ -f /media/mmc/serial-console ] || exit 0
+    while : ; do
+      /sbin/getty -L ttyS1 115200 vt100
+      sleep 5
+    done &
+  ;;
+  stop)
+  ;;
+  restart)
+  ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+esac
+
+exit 0

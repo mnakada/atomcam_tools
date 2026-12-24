@@ -16,8 +16,7 @@
 # now run any rc scripts
 ::sysinit:/etc/init.d/rcS
 
-# Put a getty on the serial port
-ttyS1::respawn:/sbin/getty -L ttyS1 115200 vt100 # GENERIC_SERIAL
+# The getty on the serial port is started by /etc/init.d/S54serial
 
 # Stuff to do before rebooting
 ::shutdown:/etc/init.d/rcK

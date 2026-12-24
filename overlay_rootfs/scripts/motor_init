@@ -3,6 +3,23 @@
 # move [<pan(0-355 deg)> <tilt(0-180 deg)> [<speed(low:1-high:9)> [<pri(0:top-3:weak)>]]]
 # move -> <pan(deg)> <tilt(deg)>
 
+# Move with the priority of iCamera_app's own moves (2), and wait while it is moving the head.
+# A stronger priority would cut its move off, and the SDK (stop_curr_task) drops the callbacks of that move without
+# calling them: iCamera_app then waits for its end forever, and keeps the motion detection paused (no alarm, no
+# recording, no green frame).
+move() {
+  retry=0
+  while [ $retry -lt 40 ] ; do
+    res=`/scripts/cmd move $1 $2 7 2`
+    case "$res" in
+      *canceled*|*request*) ;; # refused: another move is running
+      *) return ;;
+    esac
+    sleep 0.5
+    retry=$((retry + 1))
+  done
+}
+
 if [ "$1" = "reboot" ] ; then
   pos=`awk '
     BEGIN {
@@ -28,12 +45,12 @@ if [ "$1" = "reboot" ] ; then
       printf("%d %d", x, y);
     }
   ' /atom/configs/.user_config`
-  /scripts/cmd move 0 0 7 0
-  /scripts/cmd move $pos 7 0
+  move 0 0
+  move $pos
   exit 0
 fi
 
 pos=`/scripts/cmd move`
-/scripts/cmd move 0 0 7 0
-/scripts/cmd move 355 180 7 0
-/scripts/cmd move $pos 7 0
+move 0 0
+move 355 180
+move $pos

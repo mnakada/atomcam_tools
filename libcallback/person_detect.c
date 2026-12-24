@@ -26,6 +26,12 @@
 // StopRecvPic, PollingResult), never from the command thread: "personDet on|off" only changes Disabled and the
 // polling thread applies it at its next poll, so a channel is never stopped under a PollingResult that waits on it.
 // Each poll records whether it was real or fake, and the GetResult that follows uses the same mode.
+//
+// Thinning (MOTION_FRAME_SKIP in hack.ini, "motionSkip <n>" command, see motion_skip.c): the detector gets 1 of n
+// frames, because the motion alarm of an AtomSwing comes from it and not from the detection that motion_skip.c thins.
+// The IVS thread of libimp calls processAsync of the handler for each frame that comes while it is idle. The handler
+// owns the frame and gives it back with IMP_IVS_ReleaseData. The return value is 0: a result is ready, > 0: no result
+// for this frame, < 0: error, the IVS thread ends. So a frame is dropped by releasing it and returning 1.
 
 #ifndef LIBIMP_PATH
 #define LIBIMP_PATH        "/system/lib/libimp.so"
@@ -39,7 +45,33 @@
 #define POLL_INTERVAL_MS   500
 #define FAKE_RESULT_SIZE   4096  // the app reads up to offset 996 of the result
 
+// the head of IMPFrameInfo and of IMPIVSInterface of libimp
+typedef struct {
+  int index;
+  int poolIdx;
+  unsigned int width;
+  unsigned int height;
+  int pixfmt;
+  unsigned int size;
+  unsigned int phyAddr;
+  void *virAddr;
+} IvsFrame;
+
+typedef struct {
+  void *param;
+  int paramSize;
+  int pixfmt;
+  int (*init)(void *handler);
+  void (*exit)(void *handler);
+  int (*preProcessSync)(void *handler, IvsFrame *frame);
+  int (*processAsync)(void *handler, IvsFrame *frame);
+} IvsInterface;
+
+extern int MotionFrameSkip(); // motion_skip.c
+
 static void *(*real_Person_TrackerInterfaceInit)(void *param);
+static int (*real_processAsync)(void *handler, IvsFrame *frame);
+static int (*real_IMP_IVS_ReleaseData)(void *vaddr);
 static int (*real_IMP_IVS_CreateChn)(int chn, void *handler);
 static int (*real_IMP_IVS_DestroyChn)(int chn);
 static int (*real_IMP_IVS_StartRecvPic)(int chn);
@@ -56,6 +88,7 @@ static int AppStarted = 0;        // the app wants the channel running
 static int Running = 0;           // the real channel receives frames
 static int FakePoll = 0;          // the last PollingResult of the channel was answered with a fake result
 static long long NextFakeMs = 0;  // when the next fake result is ready (CLOCK_MONOTONIC)
+static unsigned int DetFrames = 0; // frames that the IVS thread took
 static unsigned int FakeResult[FAKE_RESULT_SIZE / sizeof(unsigned int)];
 
 static void __attribute ((constructor)) person_detect_init(void) {
@@ -68,6 +101,7 @@ static void __attribute ((constructor)) person_detect_init(void) {
   real_IMP_IVS_PollingResult = dlsym(imp, "IMP_IVS_PollingResult");
   real_IMP_IVS_GetResult = dlsym(imp, "IMP_IVS_GetResult");
   real_IMP_IVS_ReleaseResult = dlsym(imp, "IMP_IVS_ReleaseResult");
+  real_IMP_IVS_ReleaseData = dlsym(imp, "IMP_IVS_ReleaseData");
 }
 
 static long long NowMs() {
@@ -91,6 +125,16 @@ static int GetDisabled() {
   }
   fclose(fp);
   return disabled;
+}
+
+// on the IVS thread
+static int DetProcessAsync(void *handler, IvsFrame *frame) {
+
+  if(frame && (DetFrames++ % MotionFrameSkip())) {
+    real_IMP_IVS_ReleaseData(frame->virAddr);
+    return 1;
+  }
+  return real_processAsync(handler, frame);
 }
 
 // with the mutex held: start or stop the real channel so that it matches AppStarted and Disabled
@@ -128,6 +172,12 @@ void *Person_TrackerInterfaceInit(void *param) {
   if(!real_Person_TrackerInterfaceInit) return NULL;
   void *handler = real_Person_TrackerInterfaceInit(param);
   PersonDetHandler = handler;
+  IvsInterface *interface = handler;
+  if(interface && interface->processAsync && real_IMP_IVS_ReleaseData) {
+    real_processAsync = interface->processAsync;
+    interface->processAsync = DetProcessAsync;
+    fprintf(stderr, "[personDet] 1/%d frames\n", MotionFrameSkip());
+  }
   return handler;
 }
 

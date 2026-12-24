@@ -374,6 +374,9 @@ PeopertySwitch/PetsSwitchは検知結果の使い方(クラウド通知のタグ
 停止中(設定がoffで、アプリがチャンネルを開始している間)は実際のチャンネルを動かさず、PollingResultは500msごとに成功を返し(timeoutがそれより短いときはtimeoutのエラー)、GetResultは件数0の空の結果を返す。これはアプリが「誰もいない」ときに通る処理と同じなので、video_alarm_threadの状態遷移はエラーにならずに続く。それ以外(設定がon、アプリが停止した後、開始の失敗)はすべて実際の関数に渡す。
 実際のIMP_IVS_StartRecvPic/StopRecvPicはアプリのIVSの呼び出し(StartRecvPic、StopRecvPic、PollingResult)の中だけで呼び、commandのスレッドからは呼ばない。そのため結果を待っているPollingResultの下でチャンネルが止まることはない。PollingResultごとに本物か空の結果かを記録し、続くGetResultは同じ方を使う。
 
+`motionSkip`の値は人物検知の間引きにも使う。Person_TrackerInterfaceInitが返したhandler(IMPIVSInterface)のprocessAsyncを包み、n枚に1枚だけ元の関数に渡す。libimpのivs_processing(スレッド`IVS(5)-ivs_proc`)はprocessAsyncの戻り値が0なら結果あり、正なら結果なしで次のフレームへ進み、負ならスレッドを終了する。フレームの解放はprocessAsyncの担当なので、捨てるフレームはIMP_IVS_ReleaseData(frame->virAddr)で解放して1を返す。
+libimpは処理中に来たフレームを元々捨てていて、間引かなくても30fpsのうち約18回/秒しか処理しない。間引くと次のフレームを早く受け取れるので、1/2で約11回/秒、1/3で約8回/秒、1/4で約6回/秒になる。スレッドのCPU使用率は27%から17%、12%、10%に下がる(4.37.1.182で確認)。
+
 ### motion_skip.c
 
 ##### commandIF
@@ -383,6 +386,7 @@ motionSkip [1-4]
 ```
 
 動体検知に渡すフレームをn枚に1枚に間引く。引数が無い場合は現在の値を返す。起動時はhack.iniのMOTION_FRAME_SKIPを使う。
+AtomSwingの動体検知は人物検知の結果を使うので、同じ値で人物検知に渡すフレームも間引く(person_detect.c)。
 
 ##### hook point
 

@@ -439,7 +439,7 @@ motionDetect:
     tooltip: Prevent upload of detection videos to AtomTech/Wyze servers. This will make it so they don't appear in the app. If you're concerned about sending stuff to their servers, check this option.
   frameSkip:
     title: Motion detection frame skip
-    tooltip: Use fewer frames for motion detection to reduce the CPU load. 1/2 halves the load of the motion detection, but the detection is a little slower
+    tooltip: Use fewer frames for motion detection to reduce the CPU load. 1/2 halves the load of the motion detection, but the detection is a little slower. On the AtomSwing this thins the person detection, and the green frame of the motion tag and the tracking follow a little less smoothly
     text:
       - Default
       - 1/2

@@ -16,6 +16,7 @@
 // wrapped; the others are registered as they are.
 // video_alarm_thread waits about 0.8 seconds for the 3 frames and then logs a timeout, so n is up to 4
 // (3 frames in 0.43 seconds at 28fps).
+// On an AtomSwing the motion alarm comes from the person detector instead, and person_detect.c thins it by the same n.
 
 #define HACK_INI         "/tmp/hack.ini"
 #define MOTION_CH        1
@@ -25,7 +26,7 @@ typedef int (*YuvFrameCallback)(void *frame);
 
 static int (*real_local_sdk_video_set_yuv_frame_callback)(int ch, YuvFrameCallback callback);
 static YuvFrameCallback MotionCallback = NULL;
-static int FrameSkip = 1;
+static int FrameSkip = 0; // 0: not read from hack.ini yet
 static unsigned int FrameCount = 0;
 
 static void __attribute ((constructor)) motion_skip_init(void) {
@@ -49,11 +50,18 @@ static int GetFrameSkip() {
   return ((skip >= 1) && (skip <= FRAME_SKIP_MAX)) ? skip : 1;
 }
 
+// 1 of how many frames is used, also for person_detect.c
+int MotionFrameSkip() {
+
+  if(!FrameSkip) FrameSkip = GetFrameSkip();
+  return FrameSkip;
+}
+
 static int MotionFrameCallback(void *frame) {
 
   YuvFrameCallback callback = MotionCallback;
   if(!callback) return 0;
-  int skip = FrameSkip;
+  int skip = MotionFrameSkip();
   if((skip > 1) && (FrameCount++ % skip)) return 0;
   return callback(frame);
 }
@@ -68,8 +76,7 @@ int local_sdk_video_set_yuv_frame_callback(int ch, YuvFrameCallback callback) {
   }
 
   MotionCallback = callback;
-  FrameSkip = GetFrameSkip();
-  fprintf(stderr, "[motionSkip] ch%d 1/%d frames\n", ch, FrameSkip);
+  fprintf(stderr, "[motionSkip] ch%d 1/%d frames\n", ch, MotionFrameSkip());
   return real_local_sdk_video_set_yuv_frame_callback(ch, MotionFrameCallback);
 }
 
@@ -84,6 +91,6 @@ char *MotionSkip(int fd, char *tokenPtr) {
     fprintf(stderr, "[motionSkip] 1/%d frames\n", FrameSkip);
   }
   if(!MotionCallback) return "error : not hooked";
-  snprintf(res, sizeof(res), "%d", FrameSkip);
+  snprintf(res, sizeof(res), "%d", MotionFrameSkip());
   return res;
 }

@@ -621,6 +621,7 @@
         progress: -1,
         pan: 0,
         tilt: 0,
+        reportedPos: null, // the position last reported by the camera
         posValid: false,
         moveDone: false,
         selectedTab: 'camera',
@@ -877,6 +878,7 @@
         const pos = status.MOTORPOS.split(' ');
         this.pan = Math.round(parseFloat(pos[0]));
         this.tilt = Math.round(parseFloat(pos[1]));
+        this.reportedPos = { pan: this.pan, tilt: this.tilt };
         this.posValid = true;
       }
 
@@ -919,6 +921,7 @@
           this.moveDone = pos[4] > 0;
           this.pan = pan;
           this.tilt = tilt;
+          this.reportedPos = { pan, tilt };
         }
         if(this.intervalValue.TIMELAPSE) {
           const count = this.intervalValue.TIMELAPSE.replace(/^.*count:/, '').split(/\//);
@@ -1138,6 +1141,9 @@
       },
       async Move() {
         if(!this.posValid || !this.moveDone) return;
+        // ElSlider emits input also when the position comes from the camera, i.e. when somebody else moves it
+        if(this.reportedPos && (this.pan === this.reportedPos.pan) && (this.tilt === this.reportedPos.tilt)) return;
+        this.reportedPos = null; // unknown until the next status
         await this.Exec(`move ${this.pan} ${this.tilt} 5 3`, 'socket');
         if(this.moveTimeout) clearTimeout(this.moveTimeout);
         this.moveTimeout = setTimeout(() => {

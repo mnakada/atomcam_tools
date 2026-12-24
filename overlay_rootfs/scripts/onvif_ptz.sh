@@ -7,7 +7,7 @@
 # straight to the socket in onvif.sh and never come through here; this script is for moves.
 
 . /atom_patch/system_bin/load_ini.sh
-MOVING_PREFIX=/tmp/onvif_ptz_moving
+REQ_FILE=/tmp/onvif_ptz_req     # pid of the newest move request: an older one still waiting for its turn gives up
 CONT_FILE=/tmp/onvif_ptz_cont   # "<h> <v> <speed> <nonce>": the continuous move in flight, h/v = -1/0/1 (right/up = 1)
 CAL_FILE=/tmp/onvif_ptz_cal     # "<h> <v>": direction (+1/-1 in reported pan/tilt) of the SDK's raw command 1
 PRI=2                           # 0 (cancels everything) - 3
@@ -47,14 +47,6 @@ cam_speed()
   }'
 }
 
-moving_flags()
-{
-  for f in $MOVING_PREFIX.*; do
-    [ -e "$f" ] && return 0
-  done
-  return 1
-}
-
 stop_cont()
 {
   [ -f $CONT_FILE ] || return
@@ -62,39 +54,40 @@ stop_cont()
   /scripts/cmd contstop > /dev/null 2>&1
 }
 
-# a priority 0 move cancels the one in flight; aim it at where we are so the head settles there
+# a priority 0 move cancels the one in flight; aim it at where we are so the head settles there.
+# Only for a move of the command socket (5th field of "move" = 0). Never cut off a move of iCamera_app: the SDK
+# drops its callbacks without calling them, and iCamera_app then keeps the motion detection paused forever.
 cancel_inflight()
 {
-  moving_flags || return
-  set -- $(raw_pos)
+  set -- $(/scripts/cmd move 2> /dev/null | awk 'NF >= 5 && $5 == 0 { print $1, $2; exit }')
   [ "$2" != "" ] && /scripts/cmd move "$1" "$2" 9 0 > /dev/null 2>&1
 }
 
 stop_move()
 {
+  rm -f $REQ_FILE
   stop_cont
   cancel_inflight
 }
 
-# the cam dismisses a move while another one runs at the same priority, so the newest request first
-# cancels whatever is in flight, then retries for a moment in case the cancel is still settling.
-# One flag file per running move, so a cancelled move can't clear the flag of the move that replaced it.
+# the cam refuses a move while another one runs at the same priority, so the newest request first cancels
+# our move in flight, then retries (up to ~10 s) while the cancel settles ("dismiss") or iCamera_app moves
+# the head ("canceled"). A move replaced by a newer one gets "multiple request" and is not retried.
 run_move()
 {
+  echo $$ > $REQ_FILE
   stop_cont
   cancel_inflight
-  touch $MOVING_PREFIX.$$
-  trap "rm -f $MOVING_PREFIX.$$" EXIT
   tries=0
-  while : ; do
+  while [ "$(cat $REQ_FILE 2> /dev/null)" = "$$" ]; do
     out=$(/scripts/cmd "$@" 2> /dev/null)
     case "$out" in
-      *dismiss*) ;;
+      *dismiss*|*canceled*) ;;
       *) break ;;
     esac
     tries=$((tries + 1))
-    [ $tries -ge 10 ] && break
-    sleep 0.15
+    [ $tries -ge 50 ] && break
+    sleep 0.2
   done
 }
 
@@ -192,6 +185,7 @@ cont_axis()
   if [ "$v" != 0 ]; then
     if [ "$v" = "$cv" ]; then rv=1; else rv=2; fi
   fi
+  rm -f $REQ_FILE
   cancel_inflight
   echo "$h $v $sp $$" > $CONT_FILE
   /scripts/cmd contmove $rh $rv $sp $PRI > /dev/null 2>&1

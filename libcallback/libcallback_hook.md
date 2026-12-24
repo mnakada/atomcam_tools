@@ -300,7 +300,7 @@ contstop
 ptzstatus
 ```
 
-AtomCamSwingでpan/tiltを止めるまで動かし続ける(SDKの`local_sdk_motor_move`/`local_sdk_motor_stop`)。h, vはSDKの生の方向コマンドで、0は動かさない、1と2は互いに逆向き。どちらがどの向きかは設置(flip)で変わる。すぐに`ok`を返す。
+AtomCamSwingでpan/tiltを止めるまで動かし続ける(SDKの`local_sdk_motor_move`/`local_sdk_motor_stop`)。h, vはSDKの生の方向コマンドで、0は動かさない、1と2は互いに逆向き。どちらがどの向きかは設置(flip)で変わる。すぐに`ok`を返す。`contmove`の動作中にもう一度送ると、新しい向きに切り替わる。
 
 `contstop`は`contmove`の動作だけを止める。アプリ自身の動作や`move`/`relmove`の動作中は何もせずに`ok`を返す(割り込むとSDKが元の動作のcallbackを呼ばずに捨て、アプリの動体検知が一時停止のままになるため)。
 

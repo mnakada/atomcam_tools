@@ -65,8 +65,9 @@ cancel_inflight()
 
 stop_move()
 {
-  rm -f $REQ_FILE
-  stop_cont
+  # always send contstop, even without CONT_FILE: it does nothing to a move of iCamera_app
+  rm -f $REQ_FILE $CONT_FILE
+  /scripts/cmd contstop > /dev/null 2>&1
   cancel_inflight
 }
 

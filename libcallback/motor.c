@@ -24,6 +24,29 @@ static float ContLastPan, ContLastTilt;
 static struct timeval ContLastChange;
 struct timeval MotorLastMovedTime = { 0, 0 };
 
+static void motor_cont_canceled();
+
+// the running task of liblocalsdk_motor.so. state <= 0: none
+struct MotorTaskSt {
+  int state;
+  int priority;
+  void (*done)(float a, float b);
+  void (*canceled)(void);
+};
+
+static volatile struct MotorTaskSt *motor_task() {
+
+  static volatile struct MotorTaskSt *task = NULL;
+  if(!task) task = dlsym(dlopen("/system/lib/liblocalsdk_motor.so", RTLD_LAZY), "curr_task");
+  return task;
+}
+
+static int motor_cont_running() {
+
+  volatile struct MotorTaskSt *task = motor_task();
+  return task && (task->state > 0) && (task->canceled == &motor_cont_canceled);
+}
+
 static void motor_move_done(float pan, float tilt) {
 
   if(MotorFd >= 0) {
@@ -108,8 +131,8 @@ char *MotorMove(int fd, char *tokenPtr) {
   }
   MotorFd = fd;
   LastPri = pri;
-  ContMoving = 0;
-  int res = local_sdk_motor_move_abs_angle(pan, tilt, speed, &motor_move_done, &motor_move_canceled, pri);
+  local_sdk_motor_move_abs_angle(pan, tilt, speed, &motor_move_done, &motor_move_canceled, pri);
+  if(!motor_cont_running()) ContMoving = 0; // still set when the continuous drive refused this move
   return NULL;
 }
 
@@ -155,8 +178,8 @@ char *MotorRelMove(int fd, char *tokenPtr) {
   }
   MotorFd = fd;
   LastPri = pri;
-  ContMoving = 0;
   local_sdk_motor_move_rel_angle(pan, tilt, speed, &motor_relmove_done, &motor_move_canceled, pri);
+  if(!motor_cont_running()) ContMoving = 0; // still set when the continuous drive refused this move
   return NULL;
 }
 
@@ -177,17 +200,9 @@ static void motor_cont_canceled() {
 // forever, and our move would never answer. With no task running, the stop is always sent, to be on the safe side.
 static void motor_cont_stop() {
 
-  // the running task of liblocalsdk_motor.so. state <= 0: none
-  static struct {
-    int state;
-    int priority;
-    void (*done)(float a, float b);
-    void (*canceled)(void);
-  } volatile *task = NULL;
-  if(!task) task = dlsym(dlopen("/system/lib/liblocalsdk_motor.so", RTLD_LAZY), "curr_task");
-
+  volatile struct MotorTaskSt *task = motor_task();
   ContMoving = 0;
-  if(task && (task->state > 0) && (task->canceled != &motor_cont_canceled)) return;
+  if(task && (task->state > 0) && !motor_cont_running()) return;
   local_sdk_motor_stop(&motor_cont_done, &motor_cont_canceled, 1);
   gettimeofday(&MotorLastMovedTime, NULL);
 }
@@ -235,6 +250,9 @@ char *MotorContMove(int fd, char *tokenPtr) {
   ContLastPan = -1000.0;
   gettimeofday(&ContLastChange, NULL);
   gettimeofday(&MotorLastMovedTime, NULL);
+  // The SDK refuses a move of the same priority. A new direction has to replace our own drive (ONVIF sends pan and
+  // tilt one after the other), so let that one give way. Its callbacks are dropped, but nobody waits for them.
+  if(motor_cont_running()) motor_task()->priority = 100; // what the SDK itself sets for "no task"
   local_sdk_motor_move(h, v, speed, &motor_cont_done, &motor_cont_canceled, pri);
   return "ok";
 }

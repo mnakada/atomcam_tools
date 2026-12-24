@@ -365,6 +365,7 @@ personDet [on|off]
 
 AtomSwingのiCamera_app(persondet/algo_ivs_persondet.c)は、Person_TrackerInterfaceInitで作ったIVSのhandlerをIMP_IVS_CreateChn/RegisterChnでframe sourceにつなぎ、video_alarm_thread(SDK-ALARM)がIMP_IVS_StartRecvPicで開始して、IMP_IVS_PollingResult(timeout 5000ms)/GetResult/ReleaseResultで結果を読む。
 このアルゴリズムは起動時の表で常に有効になっていて、アプリで動体検知、人物検知(PeopertySwitch)、追尾(TrackSwitch)をoffにしても動き続け、スレッド`IVS(5)-ivs_proc`がCPUの17〜19%を使う(4.37.1.166相当のファームウェアで確認)。
+動体検知のイベントとモーションタグの枠(local_sdk_video_osd_update_rect)もこの結果から作られ、通常の動体検知(algo[0])は開始されない(4.37.1.182、追尾onで確認)。このためoff(停止)の間は動体検知、枠、waitMotionも動かない。
 PeopertySwitch/PetsSwitchは検知結果の使い方(クラウド通知のタグと人/ペット分類)を決めるだけで、このIVSの処理は止まらない。
 
 人物検知のチャンネルはPerson_TrackerInterfaceInitが返したhandlerで見分けるので、ほかのIVSのチャンネルには触らない。IMP_IVS_DestroyChnされたとき、または同じ番号のチャンネルが別のhandlerで作られたときは対象から外す。

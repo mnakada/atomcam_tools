@@ -15,6 +15,7 @@
 // reads the results with IMP_IVS_PollingResult / GetResult / ReleaseResult. On an AtomSwing it takes 17-19% of
 // the CPU (thread "IVS(5)-ivs_proc") even with the motion alarm, the person detection and the tracking all off
 // in the app. It is not needed when an NVR does the detection.
+// The motion alarm and the green frame of an AtomSwing come from its results too, so they stop with it.
 //
 // While disabled (and started by the app), the real channel does not run, and the polls of video_alarm_thread get
 // an empty result (count 0 = nobody in view) every POLL_INTERVAL_MS, which is the same branch the app takes for an

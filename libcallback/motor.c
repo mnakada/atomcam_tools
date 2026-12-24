@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <unistd.h>
 
 extern char CommandResBuf[];
 
@@ -19,7 +20,7 @@ extern int swing;
 
 int MotorFd = -1;
 int LastPri = 3;
-static int ContMoving = 0;
+static volatile int ContMoving = 0;
 static float ContLastPan, ContLastTilt;
 static struct timeval ContLastChange;
 struct timeval MotorLastMovedTime = { 0, 0 };
@@ -207,6 +208,45 @@ static void motor_cont_stop() {
   gettimeofday(&MotorLastMovedTime, NULL);
 }
 
+// Stop a continuous drive before the end of travel, because nothing says the SDK soft-limits it, and stop it anyway
+// if nobody sends contstop. This is a thread of the app and not a loop in onvif_ptz.sh: under load the polls of a
+// shell script came more than a second late (~47 deg/s).
+#define CONT_POLL 100     // ms
+#define CONT_TIMEOUT 6000 // ms
+#define CONT_MARGIN 30.0  // deg: 0.1 s polls and ~10 deg coast
+static pthread_mutex_t ContWatchMutex = PTHREAD_MUTEX_INITIALIZER;
+static int ContWatching = 0;
+static volatile int ContElapsed = 0;
+
+static void *motor_cont_watch(void *arg) {
+
+  float lastPan = -1.0, lastTilt = -1.0;
+  while(1) {
+    usleep(CONT_POLL * 1000);
+    pthread_mutex_lock(&ContWatchMutex);
+    if(!ContMoving) {
+      ContWatching = 0;
+      pthread_mutex_unlock(&ContWatchMutex);
+      return NULL;
+    }
+    ContElapsed += CONT_POLL;
+    int stop = ContElapsed >= CONT_TIMEOUT;
+    float pan, tilt; // as the SDK reports them: the flip does not matter here
+    if(!local_sdk_motor_get_position(&pan, &tilt)) {
+      if(lastPan >= 0.0) {
+        if((pan > lastPan + 0.1) && (pan >= 355.0 - CONT_MARGIN)) stop = 1;
+        if((pan < lastPan - 0.1) && (pan <= CONT_MARGIN)) stop = 1;
+        if((tilt > lastTilt + 0.1) && (tilt >= 180.0 - CONT_MARGIN)) stop = 1;
+        if((tilt < lastTilt - 0.1) && (tilt <= CONT_MARGIN)) stop = 1;
+      }
+      lastPan = pan;
+      lastTilt = tilt;
+    }
+    if(stop) motor_cont_stop();
+    pthread_mutex_unlock(&ContWatchMutex);
+  }
+}
+
 // contmove <h> <v> [speed] [priority] : drive the head until contstop (or the end of travel). Returns at once.
 // h and v are the SDK's raw direction commands, 0 = none, 1 / 2 = the two directions. Which one is which
 // depends on the mounting, so onvif_ptz.sh measures it once per boot instead of guessing.
@@ -246,7 +286,9 @@ char *MotorContMove(int fd, char *tokenPtr) {
       return "error : dismiss request.";
     }
   }
+  pthread_mutex_lock(&ContWatchMutex);
   ContMoving = 1;
+  ContElapsed = 0;
   ContLastPan = -1000.0;
   gettimeofday(&ContLastChange, NULL);
   gettimeofday(&MotorLastMovedTime, NULL);
@@ -254,6 +296,14 @@ char *MotorContMove(int fd, char *tokenPtr) {
   // tilt one after the other), so let that one give way. Its callbacks are dropped, but nobody waits for them.
   if(motor_cont_running()) motor_task()->priority = 100; // what the SDK itself sets for "no task"
   local_sdk_motor_move(h, v, speed, &motor_cont_done, &motor_cont_canceled, pri);
+  if(!ContWatching) {
+    pthread_t thread;
+    if(!pthread_create(&thread, NULL, motor_cont_watch, NULL)) {
+      pthread_detach(thread);
+      ContWatching = 1;
+    }
+  }
+  pthread_mutex_unlock(&ContWatchMutex);
   return "ok";
 }
 

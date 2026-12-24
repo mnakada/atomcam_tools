@@ -8,13 +8,11 @@
 
 . /atom_patch/system_bin/load_ini.sh
 REQ_FILE=/tmp/onvif_ptz_req     # pid of the newest move request: an older one still waiting for its turn gives up
-CONT_FILE=/tmp/onvif_ptz_cont   # "<h> <v> <speed> <nonce>": the continuous move in flight, h/v = -1/0/1 (right/up = 1)
+CONT_FILE=/tmp/onvif_ptz_cont   # "<h> <v> <speed>": the continuous move in flight, h/v = -1/0/1 (right/up = 1)
 CAL_FILE=/tmp/onvif_ptz_cal     # "<h> <v>": direction (+1/-1 in reported pan/tilt) of the SDK's raw command 1
 PRI=2                           # 0 (cancels everything) - 3
-CONT_TIMEOUT=6                  # a continuous move nobody stops is stopped after this many seconds
 SLOW_SPEED=3                    # the SDK runs cam speeds 1-3 at one and the same pace (30 deg in ~0.69 s; 5 / 7 / 9: 0.49 / 0.35 / 0.29 s)
-CONT_SPEED_CAP=3                # continuous drives stay on that slow plateau (~47 deg/s): the watchdog margin was sized for it
-CONT_MARGIN=30                  # ... and so is one that gets this close (degrees) to the end of travel: ~47 deg/s, 0.2 s polls, ~10 deg coast
+CONT_SPEED_CAP=3                # continuous drives stay on that slow plateau (~47 deg/s): CONT_MARGIN in libcallback/motor.c was sized for it
 
 # one "<number>=<name> <pan> <tilt> 0" per line, which is what the server's get_presets expects
 PRESET_FILE=/media/mmc/onvif_presets.txt
@@ -157,7 +155,14 @@ cont_axis()
   h=0
   v=0
   sp=$(cam_speed "")
-  [ -f $CONT_FILE ] && read h v sp nonce < $CONT_FILE
+  if [ -f $CONT_FILE ]; then
+    # libcallback may have stopped the drive in the meantime
+    if [ "$(/scripts/cmd ptzstatus 2> /dev/null | awk -F, 'NF >= 4 { print $4 + 0; exit }')" = 0 ]; then
+      rm -f $CONT_FILE
+    else
+      read h v sp < $CONT_FILE
+    fi
+  fi
   dir=$(awk -v x="$2" 'BEGIN { x += 0; print (x > 0) ? 1 : ((x < 0) ? -1 : 0) }')
   mag=$(awk -v x="$2" 'BEGIN { x += 0; if(x < 0) x = -x; print x }')
   if [ "$axis" = pan ]; then h=$dir; else v=$dir; fi
@@ -188,37 +193,8 @@ cont_axis()
   fi
   rm -f $REQ_FILE
   cancel_inflight
-  echo "$h $v $sp $$" > $CONT_FILE
-  /scripts/cmd contmove $rh $rv $sp $PRI > /dev/null 2>&1
-  # watchdog (the newest request owns the nonce): stop before the end of travel, because nothing says the
-  # SDK soft-limits a continuous drive (~47 deg/s at speed 1), and stop anyway if nobody sends a Stop
-  me=$$
-  (
-    n=0
-    while [ $n -lt $((CONT_TIMEOUT * 5)) ]; do
-      sleep 0.2
-      n=$((n + 1))
-      [ -f $CONT_FILE ] || exit
-      read h2 v2 s2 n2 < $CONT_FILE
-      [ "$n2" = "$me" ] || exit
-      set -- $(/scripts/cmd ptzstatus 2> /dev/null | tr ',' ' ')
-      [ "$2" = "" ] && continue
-      if [ "$4" = 0 ]; then   # the drive ended on its own
-        rm -f $CONT_FILE
-        exit
-      fi
-      lim=0
-      if [ "$h2" = 1 ] && [ "$1" -ge $((355 - CONT_MARGIN)) ]; then lim=1; fi
-      if [ "$h2" = -1 ] && [ "$1" -le $CONT_MARGIN ]; then lim=1; fi
-      if [ "$v2" = 1 ] && [ "$2" -ge $((180 - CONT_MARGIN)) ]; then lim=1; fi
-      if [ "$v2" = -1 ] && [ "$2" -le $CONT_MARGIN ]; then lim=1; fi
-      if [ $lim = 1 ]; then
-        stop_cont
-        exit
-      fi
-    done
-    stop_cont
-  ) > /dev/null 2>&1 < /dev/null &
+  echo "$h $v $sp" > $CONT_FILE
+  /scripts/cmd contmove $rh $rv $sp $PRI > /dev/null 2>&1   # stops by itself 30 deg before the end of travel, or after 6 s
 }
 
 # the preset called "home" doubles as the ONVIF home position (Frigate returns to it after tracking)

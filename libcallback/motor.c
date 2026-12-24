@@ -1,3 +1,4 @@
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,6 +172,26 @@ static void motor_cont_canceled() {
   gettimeofday(&MotorLastMovedTime, NULL);
 }
 
+// Stop the head, but not a move somebody else is running (iCamera_app, or our own move / relmove): the SDK drops the
+// callbacks of the move it cuts off without calling them. iCamera_app would then keep the motion detection paused
+// forever, and our move would never answer. With no task running, the stop is always sent, to be on the safe side.
+static void motor_cont_stop() {
+
+  // the running task of liblocalsdk_motor.so. state <= 0: none
+  static struct {
+    int state;
+    int priority;
+    void (*done)(float a, float b);
+    void (*canceled)(void);
+  } volatile *task = NULL;
+  if(!task) task = dlsym(dlopen("/system/lib/liblocalsdk_motor.so", RTLD_LAZY), "curr_task");
+
+  ContMoving = 0;
+  if(task && (task->state > 0) && (task->canceled != &motor_cont_canceled)) return;
+  local_sdk_motor_stop(&motor_cont_done, &motor_cont_canceled, 1);
+  gettimeofday(&MotorLastMovedTime, NULL);
+}
+
 // contmove <h> <v> [speed] [priority] : drive the head until contstop (or the end of travel). Returns at once.
 // h and v are the SDK's raw direction commands, 0 = none, 1 / 2 = the two directions. Which one is which
 // depends on the mounting, so onvif_ptz.sh measures it once per boot instead of guessing.
@@ -199,9 +220,7 @@ char *MotorContMove(int fd, char *tokenPtr) {
   if(pri > 3) pri = 3;
 
   if((h == 0) && (v == 0)) {
-    local_sdk_motor_stop(&motor_cont_done, &motor_cont_canceled, 1);
-    ContMoving = 0;
-    gettimeofday(&MotorLastMovedTime, NULL);
+    motor_cont_stop();
     return "ok";
   }
   if(MotorFd >= 0) {
@@ -223,9 +242,7 @@ char *MotorContMove(int fd, char *tokenPtr) {
 char *MotorContStop(int fd, char *tokenPtr) {
 
   if(!swing) return "error";
-  local_sdk_motor_stop(&motor_cont_done, &motor_cont_canceled, 1);
-  ContMoving = 0;
-  gettimeofday(&MotorLastMovedTime, NULL);
+  motor_cont_stop();
   return "ok";
 }
 

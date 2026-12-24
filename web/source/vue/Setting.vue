@@ -624,6 +624,8 @@
         reportedPos: null, // the position last reported by the camera
         posValid: false,
         moveDone: false,
+        moving: false, // a move sent by this page is running
+        moveTarget: null, // where the user wants the camera, until it gets there
         selectedTab: 'camera',
         selectedTabIndex: 0,
         centerMark: false,
@@ -892,6 +894,7 @@
       }
 
       setInterval(async () => {
+        const moving = this.moving;
         const res = await axios.get('./cgi-bin/cmd.cgi?name=status').catch(err => {
           // eslint-disable-next-line no-console
           console.log('axios.get ./cgi-bin/cmd.cgi?name=status', err);
@@ -913,7 +916,8 @@
           this.mediaSize = ms[1];
           this.mediaAvailable = ms[0];
         }
-        if(this.intervalValue.MOTORPOS) {
+        // the sliders stay where the user put them until the camera gets there
+        if(this.intervalValue.MOTORPOS && !moving && !this.moving) {
           const pos = this.intervalValue.MOTORPOS.split(' ');
           const pan = Math.round(parseFloat(pos[0]));
           const tilt = Math.round(parseFloat(pos[1]));
@@ -1140,11 +1144,27 @@
         }
       },
       async Move() {
-        if(!this.posValid || !this.moveDone) return;
+        if(!this.posValid || (!this.moving && !this.moveDone)) return;
         // ElSlider emits input also when the position comes from the camera, i.e. when somebody else moves it
         if(this.reportedPos && (this.pan === this.reportedPos.pan) && (this.tilt === this.reportedPos.tilt)) return;
         this.reportedPos = null; // unknown until the next status
-        await this.Exec(`move ${this.pan} ${this.tilt} 5 3`, 'socket');
+        if((this.moveTarget?.pan === this.pan) && (this.moveTarget?.tilt === this.tilt)) return; // input and change
+        this.moveTarget = { pan: this.pan, tilt: this.tilt };
+        if(this.moving) return; // the loop below goes on to the newest target
+        this.moving = true;
+        for(let retry = 0; this.moveTarget && (retry < 20);) {
+          const target = this.moveTarget;
+          // the response comes when the camera has arrived, or at once if somebody else is moving it
+          const res = await this.Exec(`move ${target.pan} ${target.tilt} 5 3`, 'socket');
+          if(/^error/.test(res?.data ?? '')) {
+            retry++;
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } else if(this.moveTarget === target) {
+            this.moveTarget = null;
+          }
+        }
+        this.moveTarget = null;
+        this.moving = false;
         if(this.moveTimeout) clearTimeout(this.moveTimeout);
         this.moveTimeout = setTimeout(() => {
           this.moveTimeout = null;

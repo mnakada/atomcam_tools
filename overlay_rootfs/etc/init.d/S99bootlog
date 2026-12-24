@@ -7,6 +7,7 @@ case "$1" in
     ip route | awk '/default/ { print $3 }' > /tmp/router_address
   ;;
   stop)
+    rm -f /tmp/boot_done # rcK runs this first: the watchdogs must not restart the servers during the shutdown
 	;;
   restart)
 	;;

@@ -1,0 +1,143 @@
+diff -ruN a/inc/ALSACapture.h b/inc/ALSACapture.h
+--- a/inc/ALSACapture.h	2026-12-24 00:00:37.679836883 +0000
++++ b/inc/ALSACapture.h	2026-12-24 00:00:37.704816300 +0000
+@@ -51,6 +51,7 @@
+ 	public:
+ 		virtual size_t         read(char* buffer, size_t bufferSize);		
+ 		virtual int            getFd();
++		virtual bool           discard();
+ 		virtual unsigned long  getBufferSize()      { return m_bufferSize;          }	
+ 		
+ 		virtual int            getSampleRate()      { return m_params.m_sampleRate; }
+diff -ruN a/inc/DeviceInterface.h b/inc/DeviceInterface.h
+--- a/inc/DeviceInterface.h	2026-12-24 00:00:37.680807217 +0000
++++ b/inc/DeviceInterface.h	2026-12-24 00:00:37.704716175 +0000
+@@ -19,6 +19,8 @@
+ 	public:
+ 		virtual size_t read(char* buffer, size_t bufferSize) = 0;	
+ 		virtual int getFd()                                  = 0;	
++		// read one period and throw it away without encoding it; false if the device does not support it
++		virtual bool discard()                               { return false; }
+ 		virtual unsigned long  getBufferSize()               = 0;
+ 		virtual int            getWidth()                    { return -1; }	
+ 		virtual int            getHeight()                   { return -1; }
+diff -ruN a/inc/V4L2DeviceSource.h b/inc/V4L2DeviceSource.h
+--- a/inc/V4L2DeviceSource.h	2026-12-24 00:00:37.680683383 +0000
++++ b/inc/V4L2DeviceSource.h	2026-12-24 00:00:37.705665217 +0000
+@@ -95,6 +95,7 @@
+ 		static void incomingPacketHandlerStub(void* clientData, int mask) { ((V4L2DeviceSource*) clientData)->incomingPacketHandler(); };
+ 		void incomingPacketHandler();
+ 		int getNextFrame();
++		bool isInUse();
+ 		void processFrame(char * frame, int frameSize, const timeval &ref);
+ 		void queueFrame(char * frame, int frameSize, const timeval &tv, char * allocatedBuffer = NULL);
+ 
+@@ -115,5 +116,6 @@
+ 		pthread_t m_thid;
+ 		pthread_mutex_t m_mutex;
+ 		std::string m_auxLine;
++		volatile time_t m_lastRequest; // CLOCK_MONOTONIC, when a client asked for a frame
+ };
+ 
+diff -ruN a/src/ALSACapture.cpp b/src/ALSACapture.cpp
+--- a/src/ALSACapture.cpp	2026-12-24 00:00:37.682491425 +0000
++++ b/src/ALSACapture.cpp	2026-12-24 00:00:37.705410883 +0000
+@@ -144,6 +144,8 @@
+ 				this->close();
+ 			} else {
+ 				opus_encoder_ctl(m_opus, OPUS_SET_LSB_DEPTH(snd_pcm_format_physical_width(m_fmt)));
++				// the default 9 takes 9.6% of the CPU of the T31 for a channel, 3 takes 5.4%
++				opus_encoder_ctl(m_opus, OPUS_SET_COMPLEXITY(3));
+ 			}
+ 		} else if(m_params.m_format == std::string("AAC")) {
+ 			// AAC initialzie
+@@ -296,6 +298,13 @@
+ 	return size;
+ }
+ 		
++// Only for the encoded formats: the PCM is read to keep the capture running, but it is not encoded.
++bool ALSACapture::discard()
++{
++	if ((m_pcm == NULL) || (m_pcm_buffer == NULL)) return false;
++	return snd_pcm_readi(m_pcm, m_pcm_buffer, m_periodSize) > 0;
++}
++
+ int ALSACapture::getFd()
+ {
+ 	unsigned int nbfs = 1;
+diff -ruN a/src/V4L2DeviceSource.cpp b/src/V4L2DeviceSource.cpp
+--- a/src/V4L2DeviceSource.cpp	2026-12-24 00:00:37.682472175 +0000
++++ b/src/V4L2DeviceSource.cpp	2026-12-24 00:00:37.705928008 +0000
+@@ -10,6 +10,7 @@
+ ** -------------------------------------------------------------------------*/
+ 
+ #include <fcntl.h>
++#include <time.h>
+ #include <iomanip>
+ #include <sstream>
+ 
+@@ -17,6 +18,16 @@
+ #include "logger.h"
+ #include "V4L2DeviceSource.h"
+ 
++// keep encoding for this time after the last request of a client
++static const int IdleSeconds = 2;
++
++static time_t monotonicSeconds()
++{
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return ts.tv_sec;
++}
++
+ // ---------------------------------
+ // V4L2 FramedSource Stats
+ // ---------------------------------
+@@ -54,7 +65,8 @@
+ 	m_out("out") , 
+ 	m_outfd(outputFd),
+ 	m_device(device),
+-	m_queueSize(queueSize)
++	m_queueSize(queueSize),
++	m_lastRequest(monotonicSeconds() - IdleSeconds - 1)
+ {
+ 	m_eventTriggerId = envir().taskScheduler().createEventTrigger(V4L2DeviceSource::deliverFrameStub);
+ 	memset(&m_thid, 0, sizeof(m_thid));
+@@ -125,6 +137,7 @@
+ // getting FrameSource callback
+ void V4L2DeviceSource::doGetNextFrame()
+ {
++	m_lastRequest = monotonicSeconds();
+ 	deliverFrame();
+ }
+ 
+@@ -190,9 +203,29 @@
+ 	}
+ }
+ 
++// a client is waiting for a frame, or asked for one a moment ago
++bool V4L2DeviceSource::isInUse()
++{
++	return isCurrentlyAwaitingData() || (monotonicSeconds() - m_lastRequest <= IdleSeconds);
++}
++
+ // read from device
+ int V4L2DeviceSource::getNextFrame() 
+ {
++	// nobody receives this stream: do not spend the CPU on encoding (only the devices that support discard)
++	if ((m_outfd == -1) && !isInUse() && m_device->discard())
++	{
++		// the next client must not get the frames left from the last one
++		pthread_mutex_lock (&m_mutex);
++		while (!m_captureQueue.empty())
++		{
++			delete m_captureQueue.front();
++			m_captureQueue.pop_front();
++		}
++		pthread_mutex_unlock (&m_mutex);
++		return 1;
++	}
++
+ 	timeval ref;
+ 	gettimeofday(&ref, NULL);											
+ 	char* buffer = new char[m_device->getBufferSize()];	

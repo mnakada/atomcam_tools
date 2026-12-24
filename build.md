@@ -229,6 +229,12 @@ iCamera_appの実行環境では制限があるため、名前付きFIFO経由�
 
 WebUIからのコマンドを名前付きパイプ経由でwebcmd.shに渡しています。
 
+## `/var/www/cgi-bin/video.cgi`
+
+WebUIの映像用に、`/dev/video0`のH.264をfragmented MP4で配信し続けます（`/usr/bin/h264fmp4`、同時に4接続まで）。
+RTSPのVideo0が無効の場合は、接続中だけ`video 0 on`にします。
+WebUIは再生できない場合に`get_jpeg.cgi`を定期取得する表示に切り替わります。
+
 ## `/var/www/cgi-bin/get_jpeg.cgi`
 
 WebUIで表示するJPEG画像を取得しています。

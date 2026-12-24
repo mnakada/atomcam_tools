@@ -30,6 +30,28 @@ else
 fi
 rm -f "$jpeg"
 
+# --- video.cgi : endless fragmented MP4, so curl ends by the timeout ---
+video=$(mktemp)
+res=$(http /cgi-bin/video.cgi --max-time 9 -o "$video" -w '%{http_code} %{content_type}')
+case "$res" in
+  '200 video/mp4; codecs="avc1.'*)
+    if command -v ffprobe > /dev/null; then
+      frames=$(ffprobe -v error -show_entries packet=pts_time -of csv=p=0 "$video" 2> /dev/null | grep -c .)
+      if [ "$frames" -ge 20 ]; then
+        pass "web: video.cgi ($frames frames)"
+      else
+        fail "web: video.cgi" "only $frames frames"
+      fi
+    elif [ "$(head -c 8 "$video" | tail -c 4)" = ftyp ]; then
+      pass "web: video.cgi"
+    else
+      fail "web: video.cgi" "not an MP4"
+    fi
+    ;;
+  *) fail "web: video.cgi" "$res" ;;
+esac
+rm -f "$video"
+
 # --- cmd.cgi GET (name=status, name=media-size; latest-ver is not used: it accesses github) ---
 status=$(http "/cgi-bin/cmd.cgi?name=status")
 st_get() { echo "$status" | sed -ne "s/^$1=//p"; }

@@ -1,0 +1,5 @@
+config BR2_PACKAGE_H264FMP4
+	bool "h264fmp4"
+	help
+	  CGI program that streams /dev/video0 (H.264) as fragmented MP4
+	  for the video of the web UI

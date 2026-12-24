@@ -1,0 +1,16 @@
+Allow more than one reader: v4l2rtspserver and h264fmp4 (the video of the web UI) read /dev/video0 at the same
+time. The read position is kept for each opener, and active_readers is a counter already. An opener is counted once.
+
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -1713,8 +1713,8 @@
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE:
+ 		if (!dev->ready_for_capture)
+ 			return -EIO;
+-		if (dev->active_readers > 0)
+-			return -EBUSY;
++		if (opener->type == READER)
++			return 0;
+ 		opener->type = READER;
+ 		dev->active_readers++;
+ 		return 0;

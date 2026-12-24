@@ -34,7 +34,7 @@
           <div v-if="selectedTab === 'camera'" class="image-frame">
             <div class="image-frame-inner1">
               <ElSlider v-if="isSwing && posValid" class="tilt-slider" v-model="tilt" :min="0" :max="180" vertical :show-input-controls="false" height="100%" @change="Move" @input="Move" />
-              <img class="still-image" :src="stillImage">
+              <CameraView class="still-image" />
             </div>
             <div v-if="isSwing && posValid" class="image-frame-inner2">
               <ElSlider class="pan-slider" v-model="pan" :min="0" :max="355" :show-input-controls="false" @change="Move" @input="Move" />
@@ -105,7 +105,7 @@
           <div v-if="selectedTab === 'CameraSettings'">
             <div class="image-frame image-frame-camera-settings">
               <div class="image-frame-inner1">
-                <img class="still-image" :src="stillImage">
+                <CameraView class="still-image" />
               </div>
             </div>
             <div class="image-overlay image-frame-camera-settings">
@@ -321,7 +321,7 @@
               <div class="image-frame image-frame-cruise">
                 <div class="image-frame-inner1">
                   <ElSlider class="tilt-slider" v-model="tilt" :min="0" :max="180" vertical :show-input-controls="false" height="100%" @change="Move" @input="Move" />
-                  <img class="still-image" :src="stillImage">
+                  <CameraView class="still-image" />
                 </div>
                 <div class="image-frame-inner2">
                   <ElSlider class="pan-slider" v-model="pan" :min="0" :max="355" :show-input-controls="false" @change="Move" @input="Move" />
@@ -403,6 +403,7 @@
   axios.defaults.headers.post['Access-Control-Allow-Origin'] = '*';
   import md5 from 'js-md5';
   import { Drawer, Slider, ButtonGroup, Tabs, TabPane, Progress } from 'element-ui';
+  import CameraView from './CameraView.vue';
   import SettingSwitch from './SettingSwitch.vue';
   import SettingSelect from './SettingSelect.vue';
   import SettingInput from './SettingInput.vue';
@@ -426,6 +427,7 @@
   export default {
     name: 'ATOMCamSetting',
     components: {
+      CameraView,
       ElDrawer: Drawer,
       ElSlider: Slider,
       ElButtonGroup: ButtonGroup,
@@ -612,13 +614,11 @@
           endTime: '02:00',
           dayOfWeekSelect: [6],
         },
-        stillInterval: 200,
         latestVer: '',
         drawerVisible: false,
         drawerClosable: false,
         drawerComment: '',
         progress: -1,
-        stillImage: null,
         pan: 0,
         tilt: 0,
         posValid: false,
@@ -938,10 +938,8 @@
           this.videoFlip = this.intervalValue.FLIP !== 'normal';
         }
       }, 1000);
-      this.StillImageInterval();
       this.CheckHomeKit();
       window.addEventListener('resize', this.ResizeEvent.bind(this));
-      document.addEventListener('visibilitychange', this.VisibilityChangeEvent.bind(this));
     },
     methods: {
       ResizeEvent() {
@@ -1141,7 +1139,6 @@
       async Move() {
         if(!this.posValid || !this.moveDone) return;
         await this.Exec(`move ${this.pan} ${this.tilt} 5 3`, 'socket');
-        this.StillImageInterval();
         if(this.moveTimeout) clearTimeout(this.moveTimeout);
         this.moveTimeout = setTimeout(() => {
           this.moveTimeout = null;
@@ -1160,31 +1157,6 @@
         this.timelapseInfo.abort = true;
         await this.Exec('timelapse close', 'socket');
         this.timelapseInfo.abort = false;
-      },
-      async StillImageInterval() {
-        const image = await axios.get('./cgi-bin/get_jpeg.cgi', { responseType: 'arraybuffer' }).catch(err => {
-          // eslint-disable-next-line no-console
-          console.log('axios.get ./cgi-bin/get_jpeg.cgi', err);
-        });
-        if(image && image.data) {
-          // 前の画像のBlob URLを解放しないとBlobがメモリに溜まり続ける
-          const oldImage = this.stillImage;
-          this.stillImage = window.URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' }));
-          if(oldImage) this.$nextTick(() => window.URL.revokeObjectURL(oldImage));
-        }
-        if(this.imageTimeout) clearTimeout(this.imageTimeout);
-        this.imageTimeout = null;
-        // タブが見えていない間は取得を止める（VisibilityChangeEventで再開）
-        if(document.hidden) return;
-        this.imageTimeout = setTimeout(this.StillImageInterval.bind(this), this.stillInterval);
-      },
-      VisibilityChangeEvent() {
-        if(document.hidden) {
-          if(this.imageTimeout) clearTimeout(this.imageTimeout);
-          this.imageTimeout = null;
-        } else {
-          this.StillImageInterval();
-        }
       },
       AddSchedule(schedule) {
         this[schedule].push({

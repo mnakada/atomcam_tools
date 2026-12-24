@@ -1646,6 +1646,7 @@ endmenu
 
 menu "buildroot-packages [external repo]"
 	source "package/h264bitstream/Config.in"
+	source "package/h264fmp4/Config.in"
 	source "package/ingenic_samples/Config.in"
 	source "package/ingenic_videocap/Config.in"
 	source "package/libtinyalsa/Config.in"

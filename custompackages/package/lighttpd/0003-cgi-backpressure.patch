@@ -1,0 +1,74 @@
+The output of a CGI program was read without a limit and kept in memory until the client takes it.
+With an endless stream (video.cgi) and a slow client this eats up the memory of the camera, so stop
+reading while there is too much in the write queue.
+
+diff -ruN a/src/mod_cgi.c b/src/mod_cgi.c
+--- a/src/mod_cgi.c	2026-12-24 00:30:56.799987300 +0000
++++ b/src/mod_cgi.c	2026-12-24 00:30:56.821505050 +0000
+@@ -81,8 +81,14 @@
+ 
+ 	buffer *response;
+ 	buffer *response_header;
++
++	int paused; /* not reading from the CGI program, the write queue is full */
+ } handler_ctx;
+ 
++/* stop reading from the CGI program above the first size, and continue below the second one */
++#define CGI_QUEUE_MAX    (128 * 1024)
++#define CGI_QUEUE_RESUME (64 * 1024)
++
+ static handler_ctx * cgi_handler_ctx_init(void) {
+ 	handler_ctx *hctx = calloc(1, sizeof(*hctx));
+ 
+@@ -509,6 +515,12 @@
+ 		} else {
+ 			http_chunk_append_buffer(srv, con, hctx->response);
+ 			joblist_append(srv, con);
++
++			if (chunkqueue_length(con->write_queue) > CGI_QUEUE_MAX) {
++				fdevent_event_del(srv->ev, &(hctx->fde_ndx), hctx->fd);
++				hctx->paused = 1;
++				return FDEVENT_HANDLED_NOT_FINISHED;
++			}
+ 		}
+ 
+ #if 0
+@@ -641,6 +653,8 @@
+ 	if (revents & FDEVENT_IN) {
+ 		switch (cgi_demux_response(srv, hctx)) {
+ 		case FDEVENT_HANDLED_NOT_FINISHED:
++			/* there may be more to read even if the program has ended (HUP) */
++			if (hctx->paused) return HANDLER_FINISHED;
+ 			break;
+ 		case FDEVENT_HANDLED_FINISHED:
+ 			/* we are done */
+@@ -1302,6 +1316,21 @@
+ 	return HANDLER_GO_ON;
+ }
+ 
++/* called after the connection has written to the client */
++JOBLIST_FUNC(mod_cgi_handle_joblist) {
++	plugin_data *p = p_d;
++	handler_ctx *hctx = con->plugin_ctx[p->id];
++
++	if (con->mode != p->id || NULL == hctx) return HANDLER_GO_ON;
++
++	if (hctx->paused && hctx->fd != -1 && chunkqueue_length(con->write_queue) < CGI_QUEUE_RESUME) {
++		hctx->paused = 0;
++		fdevent_event_set(srv->ev, &(hctx->fde_ndx), hctx->fd, FDEVENT_IN);
++	}
++
++	return HANDLER_GO_ON;
++}
++
+ TRIGGER_FUNC(cgi_trigger) {
+ 	plugin_data *p = p_d;
+ 	size_t ndx;
+@@ -1468,6 +1497,7 @@
+ 	p->handle_fdevent = cgi_handle_fdevent;
+ #endif
+ 	p->handle_trigger = cgi_trigger;
++	p->handle_joblist = mod_cgi_handle_joblist;
+ 	p->init           = mod_cgi_init;
+ 	p->cleanup        = mod_cgi_free;
+ 	p->set_defaults   = mod_fastcgi_set_defaults;

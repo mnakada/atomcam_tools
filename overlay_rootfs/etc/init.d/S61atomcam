@@ -16,6 +16,11 @@ case "$1" in
   start)
     echo "setup atomcam environment"
 
+    # Only errors go to the serial console (they all stay in dmesg and syslog). When the load is high the ISP driver
+    # prints a stack dump of 60 lines for each event that it drops, from a realtime thread. At 115200bps that takes
+    # all the CPU, so the thread that empties the event queue cannot run: the video stops and stays at half the rate.
+    echo 4 > /proc/sys/kernel/printk
+
     mkdir -p /tmp/system/bin
     mount -o bind /atom_patch/system_bin /atom/tmp/system/bin
     mount -o bind /usr/bin/curl /atom/tmp/system/bin/curl

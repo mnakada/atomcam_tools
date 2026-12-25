@@ -104,23 +104,24 @@ TMPFILE="${SPATH}/rm_`cat /proc/sys/kernel/random/uuid`.${FILE##*.}"
     # The webhook still gets the JPEG; only the copies to the NAS and the SD-Card are skipped (#138)
     SAVE=on
     [ "$ALARMREC_SKIP_JPEG" = "on" ] && [ "${FILE##*.}" = "jpg" ] && SAVE=off
-    if [ "$SAVE" = "on" ] && [ "$ALARMREC_CIFS" = "on" ] && /tmp/system/bin/mount_cifs.sh ; then
-      CIFSFILE=`date -d $NOW +"alarm_record/$ALARMREC_CIFS_PATH.${FILE##*.}"`
-      OUTFILE="/mnt/$HOSTNAME/$CIFSFILE"
-      DIR_PATH=${OUTFILE%/*}
-      mkdir -p $DIR_PATH
-      /bin/busybox cp -f $TMPFILE $OUTFILE
-      STORAGE=", \"cifsFile\":\"${CIFSFILE}\""
-    fi
-
+    # the SD-Card comes first and the NAS is copied from there (#176, see bin/mv)
+    SRCFILE=$TMPFILE
     if [ "$SAVE" = "on" ] && [ "$ALARMREC_SDCARD" = "on" ]; then
       SDCARDFILE=`date -d $NOW +"alarm_record/$ALARMREC_SDCARD_PATH.${FILE##*.}"`
       OUTFILE="/media/mmc/$SDCARDFILE"
       DIR_PATH=${OUTFILE%/*}
       mkdir -p $DIR_PATH
-      /bin/busybox mv $TMPFILE $OUTFILE
-      STORAGE="${STORAGE}, \"sdcardFile\":\"${SDCARDFILE}\""
+      if /bin/busybox mv $TMPFILE $OUTFILE ; then
+        SRCFILE=$OUTFILE
+        SDCARDSTORAGE=", \"sdcardFile\":\"${SDCARDFILE}\""
+      fi
     fi
+
+    if [ "$SAVE" = "on" ] && [ "$ALARMREC_CIFS" = "on" ]; then
+      CIFSFILE=`date -d $NOW +"alarm_record/$ALARMREC_CIFS_PATH.${FILE##*.}"`
+      /tmp/system/bin/nas_copy.sh $SRCFILE "$CIFSFILE" && CIFSSTORAGE=", \"cifsFile\":\"${CIFSFILE}\""
+    fi
+    STORAGE="${CIFSSTORAGE}${SDCARDSTORAGE}"
 
     if [ "$WEBHOOK_URL" != "" ]; then
       if [ "$WEBHOOK_ALARM_PICT_FINISH" = "on" ] && [ "${FILE##*.}" = "jpg" ]; then

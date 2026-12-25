@@ -96,30 +96,34 @@ fi
 JPEGFILE=${2%.mp4}.jpeg
 
 if [ "$FMT" != "" ]; then
-  TMPFILE="/tmp/mv_`cat /proc/sys/kernel/random/uuid`"
-  /bin/busybox mv $1 $TMPFILE
+  # The SD-Card comes first and the NAS is copied from there, so that a NAS that does not answer cannot stop the
+  # recording to the SD-Card (#176). Only renamed here, as the firmware waits for this script.
+  SRCFILE="${1%/*}/mv_`cat /proc/sys/kernel/random/uuid`"
+  if [ "$PERIODICREC_SDCARD" = "on" ] && [ "${1%/*}" = "/media/mmc/tmp" ] && /bin/busybox mv $1 $2 ; then
+    SRCFILE=$2
+  else
+    /bin/busybox mv $1 $SRCFILE
+  fi
   (
-    if [ "$PERIODICREC_CIFS" = "on" ] && /tmp/system/bin/mount_cifs.sh ; then
-      CIFSFILE=`date -d $TIME +"record/$PERIODICREC_CIFS_PATH.mp4"`
-      OUTFILE="/mnt/$HOSTNAME/$CIFSFILE"
-      DIR_PATH=${OUTFILE%/*}
-      mkdir -p $DIR_PATH
-      /bin/busybox cp -f $TMPFILE $OUTFILE
-      STORAGE=", \"cifsFile\":\"${CIFSFILE}\""
-      # the JPEG goes to the NAS too, as to the SD-Card (#134)
-      if [ -f "$JPEGFILE" ]; then
-        CIFSJPEG=`date -d $TIME +"record/$PERIODICREC_CIFS_PATH.jpeg"`
-        mkdir -p /mnt/$HOSTNAME/${CIFSJPEG%/*}
-        /bin/busybox cp -f $JPEGFILE /mnt/$HOSTNAME/$CIFSJPEG
+    if [ "$PERIODICREC_SDCARD" = "on" ]; then
+      if [ "$SRCFILE" = "$2" ] || /bin/busybox mv $SRCFILE $2 ; then
+        SRCFILE=$2
+        SDCARDSTORAGE=", \"sdcardFile\":\"${2##*media/mmc/}\""
       fi
     fi
 
-    if [ "$PERIODICREC_SDCARD" = "on" ]; then
-      /bin/busybox mv $TMPFILE $2 || /bin/busybox rm $TMPFILE
-      SDCARDFILE=${2##*media/mmc/}
-      STORAGE="${STORAGE}, \"sdcardFile\":\"${SDCARDFILE}\""
-    else
-      /bin/busybox rm $TMPFILE
+    if [ "$PERIODICREC_CIFS" = "on" ]; then
+      CIFSFILE=`date -d $TIME +"record/$PERIODICREC_CIFS_PATH.mp4"`
+      if /tmp/system/bin/nas_copy.sh $SRCFILE "$CIFSFILE" ; then
+        CIFSSTORAGE=", \"cifsFile\":\"${CIFSFILE}\""
+        # the JPEG goes to the NAS too, as to the SD-Card (#134)
+        [ -f "$JPEGFILE" ] && /tmp/system/bin/nas_copy.sh $JPEGFILE "${CIFSFILE%.mp4}.jpeg"
+      fi
+    fi
+    STORAGE="${CIFSSTORAGE}${SDCARDSTORAGE}"
+
+    [ "$SRCFILE" = "$2" ] || /bin/busybox rm -f $SRCFILE
+    if [ "$PERIODICREC_SDCARD" != "on" ]; then
       # without SD-Card recording the JPEG was left on the SD-Card and never removed
       /bin/busybox rm -f $JPEGFILE
       LD_LIBRARY_PATH=/tmp/system/lib:/tmp/system/usr/lib /tmp/system/lib/ld.so.1 /tmp/system/bin/find /media/mmc/record -depth -type d -empty -delete

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include <sys/stat.h>
 
 struct Mp4StartConfig {
   int fps;
@@ -63,6 +64,7 @@ int mp4write_start_handler(void *handler, char *file, struct Mp4StartConfig *con
     strcpy(file, "/media/mmc/tmp/");
     strcat(file, buf);
   }
+  if(!strncmp(file, "/media/mmc/tmp/", 15)) mkdir("/media/mmc/tmp", 0777); // it may have been removed (see remove.c)
   int fps = VideoControl_AppFps;
   if(VideoControl_UserFps) fps = VideoControl_UserFps;
   config->fps = fps;

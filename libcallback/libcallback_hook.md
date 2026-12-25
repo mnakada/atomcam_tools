@@ -337,6 +337,8 @@ alarmかrecordのファイルを/tmp/のRAMDiskに作成してからSD-Cardに�
 
 これを直接SD-Cardの/media/mmc/tmp/に記録して、同じファイルシステム内で移動するこで負荷を低減させる処理。
 
+/media/mmc/tmpがなければ録画の開始時に作り直す。
+
 snprintfはWyzeCamではmp4write_start_handler実行後に再度pathが設定されてremoveされなくなるため、設定をさせないための処理。
 
 
@@ -433,7 +435,7 @@ iCamera_appのtimelapseのWebHookを使わないなら不要。
 
 iCamera_appのtimelapseの完了イベントを検知してstdoutにwebhook用のメッセージを出力する。
 
-iCamera_appのtimelapseのWebHookを使わないなら不要。
+iCamera_appは59分の定期録画を削除した時に、置き場所のdirectoryも空ならremoveする。mp4write sdでは/media/mmc/tmpが消えて、以後の録画がすべて失敗し、alarmの録画の失敗が続くとメモリを使い切るため、このdirectoryのremoveは何もせずに0を返す。
 
 
 

@@ -18,6 +18,32 @@ router_ok() {
   [ ! -f $LARGE_PING_OK ]
 }
 
+# Scan the 2.4GHz channels: wpa_supplicant then moves to a clearly stronger access point of the same SSID by itself.
+# One scan can miss access points, so try up to three times. A scan or a move stops the video for less than a second.
+# $1: the least number of seconds since the last scan
+WIFI_SCAN_TIME=/tmp/wifi_scan_time
+WIFI_WEAK=-60
+wifi_bssid() { wpa_cli -i wlan0 status 2> /dev/null | awk -F '=' '/^bssid=/ { b = $2 } /^wpa_state=COMPLETED/ { c = 1 } END { if(c) print b }'; }
+wifi_rssi() { wpa_cli -i wlan0 signal_poll 2> /dev/null | awk -F '=' '/^RSSI=/ { print $2 }'; }
+wifi_scan() {
+  NOW=$(cut -d . -f 1 /proc/uptime)
+  LAST=$(cat $WIFI_SCAN_TIME 2> /dev/null)
+  [ "$LAST" != "" ] && [ $((NOW - LAST)) -lt $1 ] && return
+  BSSID=$(wifi_bssid)
+  [ "$BSSID" = "" ] && return
+  RSSI=$(wifi_rssi)
+  echo $NOW > $WIFI_SCAN_TIME
+  for i in 1 2 3; do
+    wpa_cli -i wlan0 scan freq=2412,2417,2422,2427,2432,2437,2442,2447,2452,2457,2462,2467,2472 > /dev/null 2>&1
+    sleep 5
+    NEW=$(wifi_bssid)
+    if [ "$NEW" != "" -a "$NEW" != "$BSSID" ] ; then
+      echo $(date +"%Y/%m/%d %H:%M:%S : WiFi access point : ") "$BSSID ($RSSI dBm) -> $NEW ($(wifi_rssi) dBm)" >> /media/mmc/healthcheck.log
+      return
+    fi
+  done
+}
+
 for retry in 0 1 2 3 4 5; do
   ifconfig | grep 'Link encap:' | grep -v Loopback || break
 
@@ -32,6 +58,10 @@ for retry in 0 1 2 3 4 5; do
       RES=`curl --ipv4 --max-time 5 --retry 3 --retry-delay 1 --location --silent --show-error --output /dev/null --write-out "%{http_code}" "$HEALTHCHECK_PING_URL"`
       echo $(date +"%Y/%m/%d %H:%M:%S : ") $RES >> /media/mmc/healthcheck.log
     fi
+    if [ "$MONITORING_NETWORK" != "off" ] ; then
+      RSSI=$(wifi_rssi)
+      [ "$RSSI" != "" ] && [ $RSSI -lt $WIFI_WEAK ] && wifi_scan 3600
+    fi
     exit 0
   fi
 
@@ -39,6 +69,7 @@ for retry in 0 1 2 3 4 5; do
 
   if [ $retry -lt 3 ] ; then
     echo $(date +"%Y/%m/%d %H:%M:%S : Network error : ") $retry  >> /media/mmc/healthcheck.log
+    wifi_scan 600
   else
     echo $(date +"%Y/%m/%d %H:%M:%S : Network restart : ") $retry >> /media/mmc/healthcheck.log
     if [ -x /media/mmc/network_init.sh ] ; then

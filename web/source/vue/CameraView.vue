@@ -45,29 +45,48 @@
         this.StartVideo();
       },
       Stop() {
-        clearTimeout(this.imageTimeout);
+        this.StopStillImage();
         this.StopVideo();
       },
 
       async StillImageInterval() {
         clearTimeout(this.imageTimeout);
+        const request = this.imageRequest = {};
         const image = await axios.get('./cgi-bin/get_jpeg.cgi', { responseType: 'arraybuffer' }).catch(err => {
           // eslint-disable-next-line no-console
           console.log('axios.get ./cgi-bin/get_jpeg.cgi', err);
         });
-        if(this.destroyed) return;
-        if(image && image.data) {
-          // 前の画像のBlob URLを解放しないとBlobがメモリに溜まり続ける
-          const oldImage = this.image;
-          this.image = window.URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' }));
-          if(oldImage) this.$nextTick(() => window.URL.revokeObjectURL(oldImage));
-        }
+        // 通信が遅い時に後から届いた古い画像は、表示が過去に戻るので使わない
+        if(this.destroyed || (request !== this.imageRequest)) return;
+        if(image && image.data) this.SetImage(window.URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' })));
         clearTimeout(this.imageTimeout);
         if(this.playing || document.hidden) return;
         this.imageTimeout = setTimeout(this.StillImageInterval, JPEG_INTERVAL);
       },
 
+      StopStillImage() {
+        clearTimeout(this.imageTimeout);
+        this.imageRequest = null;
+      },
+      SetImage(image) {
+        // 前の画像のBlob URLを解放しないとBlobがメモリに溜まり続ける
+        const oldImage = this.image;
+        this.image = image;
+        if(oldImage) this.$nextTick(() => window.URL.revokeObjectURL(oldImage));
+      },
+      // 映像の最後のコマを、次のJPEGが届くまで表示する。残っているJPEGは映像が始まる前の古い画像
+      KeepLastFrame() {
+        const video = this.$refs.video;
+        if(!this.playing || !video || !video.videoWidth || (video.readyState < 2)) return; // 2: HAVE_CURRENT_DATA
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        this.SetImage(canvas.toDataURL('image/jpeg'));
+      },
+
       StopVideo() {
+        this.KeepLastFrame();
         clearTimeout(this.retryTimeout);
         clearTimeout(this.dataTimeout);
         if(this.abort) this.abort.abort();
@@ -108,6 +127,7 @@
             abort.abort();
             return;
           }
+          this.StopStillImage(); // これより後のJPEGは映像の始まりより新しい事がある
           const buffer = await this.OpenBuffer(new Source(), type, abort);
           const reader = res.body.getReader();
           for(;;) {
@@ -133,7 +153,6 @@
           if(abort.signal.aborted) return;
           this.playing = true;
           this.retryInterval = RETRY_INTERVAL;
-          clearTimeout(this.imageTimeout);
         };
         video.onerror = () => {
           if(!abort.signal.aborted) this.RetryVideo();

@@ -118,6 +118,9 @@ if [ "$FMT" != "" ]; then
         CIFSSTORAGE=", \"cifsFile\":\"${CIFSFILE}\""
         # the JPEG goes to the NAS too, as to the SD-Card (#134)
         [ -f "$JPEGFILE" ] && /tmp/system/bin/nas_copy.sh $JPEGFILE "${CIFSFILE%.mp4}.jpeg"
+      elif [ "$SRCFILE" = "$2" ] && [ -f "$JPEGFILE" ] ; then
+        # the mp4 is sent later: send the JPEG with it
+        /tmp/system/bin/nas_copy.sh later $JPEGFILE "${CIFSFILE%.mp4}.jpeg"
       fi
     fi
     STORAGE="${CIFSSTORAGE}${SDCARDSTORAGE}"

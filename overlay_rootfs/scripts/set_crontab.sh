@@ -12,6 +12,7 @@ BEGIN {
   printf("* * * * * /etc/init.d/S42ntpd watchdog >> /media/mmc/atomhack.log\n");
   printf("* * * * * /scripts/rtspserver.sh watchdog >> /media/mmc/atomhack.log\n");
   printf("* * * * * /atom_patch/system_bin/mount_cifs.sh watchdog >> /media/mmc/atomhack.log\n");
+  printf("* * * * * /usr/sbin/chroot /atom /tmp/system/bin/nas_copy.sh retry > /dev/null 2>&1\n");
   while((getline line < "/media/mmc/crontab") == 1) {
     print line;
   }

@@ -12,7 +12,7 @@
   const JPEG_INTERVAL = 500;
   const NO_DATA_TIMEOUT = 6000;   // これだけデータが来なければ接続し直す
   const RETRY_INTERVAL = 2000;
-  const RETRY_INTERVAL_MAX = 30000;
+  const RETRY_INTERVAL_MAX = 5000; // 映像が戻ったのに静止画のままの時間を短くする
   const DELAY_SEEK = 1.2;         // 遅れ[秒]がこれを超えたら最新の位置に飛ばす
   const DELAY_FAST = 0.6;         // これを超えたら少し速く再生して追いつく
   const DELAY_TARGET = 0.3;

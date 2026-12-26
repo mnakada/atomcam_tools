@@ -1,0 +1,28 @@
+Close the RTSP connection when live555 gives up sending RTP over it.
+
+When the TCP send buffer is full and the rest of a packet cannot be written within 500 ms,
+RTPInterface::sendDataOverTCP() stops using the socket for RTP and RTCP, but leaves the RTSP
+connection open. The client stays connected and never gets video again (go2rtc, ffmpeg and
+others wait forever). Shut the socket down, so that the client sees the end of the stream and
+can connect again. shutdown() keeps the descriptor valid: the RTSP connection that owns it
+reads the end of file, then closes it and deletes itself.
+
+--- a/liveMedia/RTPInterface.cpp
++++ b/liveMedia/RTPInterface.cpp
+@@ -409,6 +409,8 @@
+ #ifdef DEBUG_SEND
+ 	fprintf(stderr, "sendDataOverTCP: blocking send() failed (delivering %d bytes out of %d); closing socket %d\n", sendResult, numBytesRemainingToSend, socketNum); fflush(stderr);
+ #endif
++	envir() << "RTP over TCP: the client does not read, closing socket " << socketNum << "\n";
++	shutdown(socketNum, SHUT_RDWR); // the RTSP connection reads EOF and closes the socket
+ 	removeStreamSocket(socketNum, 0xFF);
+ 	return False;
+       }
+@@ -417,6 +419,7 @@
+     } else if (sendResult < 0 && envir().getErrno() != EAGAIN) {
+       // Because the "send()" call failed, assume that the socket is now unusable, so stop
+       // using it (for both RTP and RTCP):
++      shutdown(socketNum, SHUT_RDWR);
+       removeStreamSocket(socketNum, 0xFF);
+     }
+ 

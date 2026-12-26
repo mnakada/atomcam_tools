@@ -94,7 +94,9 @@ if ! pidof v4l2rtspserver > /dev/null ; then
     # live555 asks for 512 KB per RTSP client socket (custompackages/package/live555/20_client_sndbuf.patch); the kernel
     # clamps that to net.core.wmem_max (default ~200 KB), which a 200 kB keyframe burst would not fit into.
     echo 1048576 > /proc/sys/net/core/wmem_max
-    /usr/bin/v4l2rtspserver $option ${credential:+-U "$credential"} -C 1 -a S16_LE $path >> /tmp/log/rtspserver.log 2>&1 &
+    # The every-minute cron watchdogs take most of the only CPU for 1-2 s. With the same priority and the default queue
+    # of 5 NAL units (a keyframe takes 3), the server then lost some frames: run it before them, and queue more (#177).
+    nice -n -10 /usr/bin/v4l2rtspserver $option ${credential:+-U "$credential"} -Q 30 -C 1 -a S16_LE $path >> /tmp/log/rtspserver.log 2>&1 &
   fi
   while [ "`pidof v4l2rtspserver`" = "" ]; do
     sleep 0.5

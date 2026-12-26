@@ -14,12 +14,17 @@ fi
 # fixed lines
 for l in "5 * * * * /scripts/remove_old.sh" \
          "10 * * * * /scripts/memory_check.sh" \
-         "* * * * * /scripts/lighttpd.sh watchdog >> /media/mmc/atomhack.log" \
-         "* * * * * /scripts/rtspserver.sh watchdog >> /media/mmc/atomhack.log" \
-         "* * * * * /atom_patch/system_bin/mount_cifs.sh watchdog >> /media/mmc/atomhack.log"; do
-  read -r -a w <<< "$l"
-  name="cron: ${w[5]##*/}"
-  [ "${w[6]}" = watchdog ] && name="$name watchdog"
+         "* * * * * sleep 5; /scripts/health_check.sh" \
+         "* * * * * sleep 13; /atom_patch/system_bin/mount_cifs.sh watchdog >> /media/mmc/atomhack.log" \
+         "* * * * * sleep 21; /usr/sbin/chroot /atom /tmp/system/bin/nas_copy.sh retry > /dev/null 2>&1" \
+         "* * * * * sleep 29; /scripts/rtspserver.sh watchdog >> /media/mmc/atomhack.log" \
+         "* * * * * sleep 37; /etc/init.d/S42ntpd watchdog >> /media/mmc/atomhack.log" \
+         "* * * * * sleep 45; /scripts/lighttpd.sh watchdog >> /media/mmc/atomhack.log"; do
+  # the name is the command without its options and redirection
+  name=${l#*; }
+  [ "$name" = "$l" ] && name=${l#* \* \* \* \* }
+  name=${name%% >*}
+  name="cron: ${name##*/}"
   if echo "$cron" | grep -qxF "$l"; then
     pass "$name"
   else

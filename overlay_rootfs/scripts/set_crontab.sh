@@ -7,12 +7,15 @@ BEGIN {
   printf("*/15 * * * * /usr/sbin/logrotate -s /tmp/log/logrotate.status /etc/logrotate.conf\n");
   printf("5 * * * * /scripts/remove_old.sh\n");
   printf("10 * * * * /scripts/memory_check.sh\n");
-  printf("* * * * * /scripts/health_check.sh\n");
-  printf("* * * * * /scripts/lighttpd.sh watchdog >> /media/mmc/atomhack.log\n");
-  printf("* * * * * /etc/init.d/S42ntpd watchdog >> /media/mmc/atomhack.log\n");
-  printf("* * * * * /scripts/rtspserver.sh watchdog >> /media/mmc/atomhack.log\n");
-  printf("* * * * * /atom_patch/system_bin/mount_cifs.sh watchdog >> /media/mmc/atomhack.log\n");
-  printf("* * * * * /usr/sbin/chroot /atom /tmp/system/bin/nas_copy.sh retry > /dev/null 2>&1\n");
+  # Spread the every-minute jobs over the minute: started together they take the only CPU for 1-2 s (#177). Second 0 is
+  # left to the recordings (saved and copied to the NAS then), and the NAS is mounted before the resend. crond skips a job
+  # whose last run, including its sleep, has not ended by second 0: health_check.sh, which takes some seconds, is first.
+  printf("* * * * * sleep 5; /scripts/health_check.sh\n");
+  printf("* * * * * sleep 13; /atom_patch/system_bin/mount_cifs.sh watchdog >> /media/mmc/atomhack.log\n");
+  printf("* * * * * sleep 21; /usr/sbin/chroot /atom /tmp/system/bin/nas_copy.sh retry > /dev/null 2>&1\n");
+  printf("* * * * * sleep 29; /scripts/rtspserver.sh watchdog >> /media/mmc/atomhack.log\n");
+  printf("* * * * * sleep 37; /etc/init.d/S42ntpd watchdog >> /media/mmc/atomhack.log\n");
+  printf("* * * * * sleep 45; /scripts/lighttpd.sh watchdog >> /media/mmc/atomhack.log\n");
   while((getline line < "/media/mmc/crontab") == 1) {
     print line;
   }

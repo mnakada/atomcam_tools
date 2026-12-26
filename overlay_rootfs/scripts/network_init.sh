@@ -98,6 +98,7 @@ done
 ifconfig wlan0 hw ether $HWADDR up
 wpa_supplicant -f /tmp/log/wpa_supplicant.log -D nl80211 -i wlan0 -c /configs/etc/wpa_supplicant.conf -B
 
+/scripts/wifi_lease.sh < /dev/null > /dev/null 2>&1 &
 udhcpc -i wlan0 -b 2> /dev/null
 count=0
 while ! ifconfig wlan0 | grep 'inet addr' > /dev/null

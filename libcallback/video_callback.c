@@ -11,10 +11,21 @@
 #include <sys/time.h>
 #include <pthread.h>
 
+// The struct video_enc_stream_thread() of liblocalsdk passes to the callback
 struct frames_st {
   unsigned char *buf;
   size_t length;
+  int unknown;
+  struct timeval time;        // gettimeofday() just before the callback
+  int type;
+  unsigned int seq;
+  unsigned int timestamp[2];  // us of the encoder (IMP_System_GetTimeStamp), low word first, not aligned to 8 bytes
 };
+
+// custompackages/package/v4l2loopback/0003-writer-timestamp.patch
+#define V4L2LOOPBACK_S_TIMESTAMP _IOW('V', BASE_VIDIOC_PRIVATE + 0, struct timeval)
+
+extern long long IMP_System_GetTimeStamp(void);
 typedef int (* framecb)(struct frames_st *);
 
 static int (*real_local_sdk_video_set_encode_frame_callback)(int ch, void *callback);
@@ -147,6 +158,18 @@ char *VideoCapture(int fd, char *p, char *tokenPtr) {
   return "error";
 }
 
+// Give the next write() the time the encoder got the frame: this thread runs late when the CPU is busy, and the time of
+// the write (or of the read by v4l2rtspserver) would make the intervals of the RTSP timestamps uneven.
+static void set_frame_timestamp(int fd, struct frames_st *frames) {
+
+  long long now = IMP_System_GetTimeStamp();
+  long long timestamp = ((long long)frames->timestamp[1] << 32) | frames->timestamp[0];
+  // a firmware with another struct: use the time of the write, on the same clock
+  if((timestamp <= 0) || (timestamp > now) || (now - timestamp > 2000000)) timestamp = now;
+  struct timeval tv = { .tv_sec = timestamp / 1000000, .tv_usec = timestamp % 1000000 };
+  ioctl(fd, V4L2LOOPBACK_S_TIMESTAMP, &tv);
+}
+
 static int video_encode_capture(int ch, struct frames_st *frames) {
 
   if((video_capture[ch].fd < 0) && video_capture[ch].enable) {
@@ -180,7 +203,10 @@ static int video_encode_capture(int ch, struct frames_st *frames) {
     video_capture[ch].fd = -1;
   }
 
-  if(video_capture[ch].fd >= 0) write(video_capture[ch].fd, frames->buf, frames->length);
+  if(video_capture[ch].fd >= 0) {
+    set_frame_timestamp(video_capture[ch].fd, frames);
+    write(video_capture[ch].fd, frames->buf, frames->length);
+  }
   return (video_capture[ch].callback)(frames);
 }
 

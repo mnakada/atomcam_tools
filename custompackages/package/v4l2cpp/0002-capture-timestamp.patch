@@ -1,0 +1,53 @@
+Keep the timestamp the driver gave to the last frame read (V4l2Capture::getTimestamp).
+
+--- a/inc/V4l2Device.h
++++ b/inc/V4l2Device.h
+@@ -95,6 +95,8 @@
+ 		unsigned int getWidth()      { return m_width;      }
+ 		unsigned int getHeight()     { return m_height;     }
+ 		int          getFd()         { return m_fd;         }
++		// the timestamp the driver gave to the last frame read (0: none)
++		timeval      getTimestamp()  { return m_timestamp;  }
+ 		void         queryFormat();
+ 			
+ 		int setFormat(unsigned int format, unsigned int width, unsigned int height) {
+@@ -116,6 +118,7 @@
+ 		unsigned int m_format;
+ 		unsigned int m_width;
+ 		unsigned int m_height;	
++		timeval m_timestamp;
+ 
+ 		struct v4l2_buffer m_partialWriteBuf;
+ 		bool m_partialWriteInProgress;
+--- a/inc/V4l2Capture.h
++++ b/inc/V4l2Capture.h
+@@ -27,7 +27,8 @@
+ 		virtual ~V4l2Capture();
+ 	
+ 		size_t read(char* buffer, size_t bufferSize);
+-		bool   isReadable(timeval* tv);	
++		bool   isReadable(timeval* tv);
++		timeval getTimestamp()  { return m_device->getTimestamp(); }	
+ };
+ 
+ 
+--- a/src/V4l2Device.cpp
++++ b/src/V4l2Device.cpp
+@@ -40,6 +40,7 @@
+ // -----------------------------------------
+ V4l2Device::V4l2Device(const V4L2DeviceParameters&  params, v4l2_buf_type deviceType) : m_params(params), m_fd(-1), m_deviceType(deviceType), m_bufferSize(0), m_format(0)
+ {
++	memset(&m_timestamp, 0, sizeof(m_timestamp));
+ }
+ 
+ V4l2Device::~V4l2Device() 
+--- a/src/V4l2MmapDevice.cpp
++++ b/src/V4l2MmapDevice.cpp
+@@ -196,6 +196,7 @@
+ 		else if (buf.index < n_buffers)
+ 		{
+ 			size = buf.bytesused;
++			m_timestamp = buf.timestamp;
+ 			if (size > bufferSize)
+ 			{
+ 				size = bufferSize;

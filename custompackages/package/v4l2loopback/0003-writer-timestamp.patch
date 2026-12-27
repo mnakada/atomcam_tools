@@ -1,0 +1,73 @@
+Let the writer set the timestamp of the frame of its next write(), with the V4L2LOOPBACK_S_TIMESTAMP ioctl.
+iCamera_app passes the time of the encoder (libcallback/video_callback.c): the time of the write is late when the
+CPU is busy. Without the ioctl the timestamp is the time of the write, as before.
+
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -383,8 +383,13 @@
+ 	WRITER = 2,
+ };
+ 
++/* set the timestamp of the next write() of this opener (without it: the time of the write) */
++#define V4L2LOOPBACK_S_TIMESTAMP \
++	_IOW('V', BASE_VIDIOC_PRIVATE + 0, struct timeval)
++
+ /* struct keeping state and type of opener */
+ struct v4l2_loopback_opener {
++	struct timeval write_timestamp; /* 0: not set */
+ 	enum opener_type type;
+ 	int vidioc_enum_frameintervals_calls;
+ 	int read_position; /* number of last processed frame + 1 or
+@@ -1686,6 +1691,17 @@
+ 
+ /* ------------- STREAMING ------------------- */
+ 
++static long vidioc_default(struct file *file, void *private_data,
++			   bool valid_prio, unsigned int cmd, void *arg)
++{
++	struct v4l2_loopback_opener *opener = file->private_data;
++
++	if (cmd != V4L2LOOPBACK_S_TIMESTAMP)
++		return -ENOTTY;
++	opener->write_timestamp = *(struct timeval *)arg;
++	return 0;
++}
++
+ /* start streaming
+  * called on VIDIOC_STREAMON
+  */
+@@ -2000,11 +2016,14 @@
+ 				   size_t count, loff_t *ppos)
+ {
+ 	struct v4l2_loopback_device *dev;
++	struct v4l2_loopback_opener *opener = file->private_data;
++	struct timeval timestamp = opener->write_timestamp;
+ 	int write_index;
+ 	struct v4l2_buffer *b;
+ 	MARK();
+ 
+ 	dev = v4l2loopback_getdevice(file);
++	memset(&opener->write_timestamp, 0, sizeof(opener->write_timestamp));
+ 
+ 	/* there's at least one writer, so don'stop announcing output capabilities */
+ 	dev->ready_for_output = 0;
+@@ -2031,7 +2050,10 @@
+ 		       count);
+ 		return -EFAULT;
+ 	}
+-	v4l2l_get_timestamp(b);
++	if (timestamp.tv_sec || timestamp.tv_usec)
++		b->timestamp = timestamp;
++	else
++		v4l2l_get_timestamp(b);
+ 	b->bytesused = count;
+ 	b->sequence = dev->write_position;
+ 	buffer_written(dev, &dev->buffers[write_index]);
+@@ -2427,6 +2449,7 @@
+ 
+ 	.vidioc_g_parm = &vidioc_g_parm,
+ 	.vidioc_s_parm = &vidioc_s_parm,
++	.vidioc_default = &vidioc_default,
+ 
+ 	.vidioc_reqbufs = &vidioc_reqbufs,
+ 	.vidioc_querybuf = &vidioc_querybuf,

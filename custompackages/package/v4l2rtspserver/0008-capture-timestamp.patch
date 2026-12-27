@@ -1,0 +1,118 @@
+Stamp the video frames with the timestamp of the capture device (the time of the encoder), converted to the wall
+clock, instead of the time just before the read: that is late when the CPU is busy, and the intervals become uneven.
+
+--- a/inc/DeviceInterface.h
++++ b/inc/DeviceInterface.h
+@@ -10,6 +10,7 @@
+ 
+ #pragma once
+ #include <list>
++#include <sys/time.h>
+ 
+ // ---------------------------------
+ // Device Interface
+@@ -21,6 +22,8 @@
+ 		virtual int getFd()                                  = 0;	
+ 		// read one period and throw it away without encoding it; false if the device does not support it
+ 		virtual bool discard()                               { return false; }
++		// timestamp of the last frame read, on the clock of the source; false if the device does not have it
++		virtual bool getTimestamp(timeval &)                 { return false; }
+ 		virtual unsigned long  getBufferSize()               = 0;
+ 		virtual int            getWidth()                    { return -1; }	
+ 		virtual int            getHeight()                   { return -1; }
+--- a/inc/VideoCaptureAccess.h
++++ b/inc/VideoCaptureAccess.h
+@@ -27,6 +27,7 @@
+ 			
+ 		virtual size_t read(char* buffer, size_t bufferSize)       { return m_device->read(buffer, bufferSize); }
+ 		virtual int getFd()                                        { return m_device->getFd(); }
++		virtual bool getTimestamp(timeval & tv)                    { tv = m_device->getTimestamp(); return tv.tv_sec || tv.tv_usec; }
+ 		virtual unsigned long getBufferSize()                      { return m_device->getBufferSize(); }
+ 		virtual int getWidth()                                     { return m_device->getWidth(); }
+ 		virtual int getHeight()                                    { return m_device->getHeight(); }
+--- a/inc/V4L2DeviceSource.h
++++ b/inc/V4L2DeviceSource.h
+@@ -23,6 +23,7 @@
+ #include <liveMedia.hh>
+ 
+ #include "DeviceInterface.h"
++#include "FrameClock.h"
+ 
+ // -----------------------------------------
+ //    Video Device Source 
+@@ -113,6 +114,7 @@
+ 		int m_outfd;
+ 		DeviceInterface * m_device;
+ 		unsigned int m_queueSize;
++		FrameClock m_clock;
+ 		pthread_t m_thid;
+ 		pthread_mutex_t m_mutex;
+ 		std::string m_auxLine;
+--- /dev/null
++++ b/inc/FrameClock.h
+@@ -0,0 +1,53 @@
++/* ---------------------------------------------------------------------------
++** This software is in the public domain, furnished "as is", without technical
++** support, and with no warranty, express or implied, as to its usefulness for
++** any purpose.
++**
++** FrameClock.h
++**
++** Converts the timestamps of the frames from the clock of their source to the
++** wall clock.
++**
++** A frame is read some time after its timestamp, late by a varying delay. The
++** offset between the clocks is taken from the frames with the least delay, so
++** that the delays do not show in the converted times. It may grow by 0.1 %
++** of the time, to follow a wall clock that ntpd makes run faster (0.05 % at
++** most). A difference over a second is a clock that was set: start again.
++**
++** -------------------------------------------------------------------------*/
++
++#pragma once
++
++#include <sys/time.h>
++
++class FrameClock
++{
++	public:
++		FrameClock() : m_started(false), m_offset(0), m_last(0) {}
++
++		// timestamp: of the frame, on the clock of the source; now: the wall clock when it was read
++		timeval toWallClock(const timeval & timestamp, const timeval & now)
++		{
++			long long captured = toMicroseconds(timestamp);
++			long long offset = toMicroseconds(now) - captured;
++			if (m_started && (captured > m_last)) m_offset += (captured - m_last) / DriftDivisor;
++			if (!m_started || (offset < m_offset) || (offset - m_offset > ResetMicroseconds)) m_offset = offset;
++			m_started = true;
++			m_last = captured;
++
++			long long wall = captured + m_offset;
++			timeval tv;
++			tv.tv_sec = wall / 1000000;
++			tv.tv_usec = wall % 1000000;
++			return tv;
++		}
++
++	private:
++		enum { DriftDivisor = 1000, ResetMicroseconds = 1000000 };
++
++		static long long toMicroseconds(const timeval & tv) { return (long long)tv.tv_sec * 1000000 + tv.tv_usec; }
++
++		bool m_started;
++		long long m_offset; // wall clock - clock of the source
++		long long m_last;
++};
+--- a/src/V4L2DeviceSource.cpp
++++ b/src/V4L2DeviceSource.cpp
+@@ -242,6 +242,9 @@
+ 	}
+ 	else
+ 	{
++		// the time of the encoder: ref is late when the CPU is busy
++		timeval captured;
++		if (m_device->getTimestamp(captured)) ref = m_clock.toWallClock(captured, ref);
+ 		this->postFrame(buffer,frameSize,ref);
+ 	}			
+ 	return frameSize;

@@ -12,11 +12,17 @@
 # removed after the copy. So it is sent later even if the camera restarts during the copy. The note is locked while
 # its file is being copied.
 #
+# A file sent at once (about 9MB) keeps a weak WiFi busy for seconds, and the video stops. So a recording on the
+# SD-Card is sent in blocks with a pause after each. A file in the RAM-Disk is sent at once to free the memory soon.
+#
 
 MAX_COPIES=5
 RAM_LIMIT=16777216
 LOGFILE=/media/mmc/atomhack.log
 RETRY_DIR=/media/mmc/nas_retry
+BLOCK_KB=128
+PAUSE_US=150000
+MAX_PAUSE_US=20000000 # in total for one file: a big one must be sent before the next ones come
 
 log() {
   echo "`date +"%Y/%m/%d %H:%M:%S"` : NAS copy : $1 : $DEST" >> $LOGFILE
@@ -29,7 +35,28 @@ not_copied() {
 
 copy() {
   OUTFILE="/mnt/`hostname`/$DEST"
-  mkdir -p "${OUTFILE%/*}" && /bin/busybox cp -f "$SRC" "$OUTFILE"
+  mkdir -p "${OUTFILE%/*}" || return 1
+  case "$SRC" in
+    /media/mmc/*) paced_copy ;;
+    *) /bin/busybox cp -f "$SRC" "$OUTFILE" ;;
+  esac
+}
+
+paced_copy() {
+  BLOCKS=`ls -l "$SRC" | awk -v KB=$BLOCK_KB '{ print int(($5 + KB * 1024 - 1) / (KB * 1024)); }'`
+  [ "$BLOCKS" = "" ] && return 1
+  # in a subshell: a failed redirection would end this script
+  ( : > "$OUTFILE" ) 2> /dev/null || return 1
+  PAUSE=$PAUSE_US
+  [ $((BLOCKS * PAUSE)) -gt $MAX_PAUSE_US ] && PAUSE=$((MAX_PAUSE_US / BLOCKS))
+  BLOCK=0
+  while [ $BLOCK -lt $BLOCKS ] ; do
+    # fsync: without it the blocks could be collected in the memory and sent at once
+    /bin/busybox dd if="$SRC" of="$OUTFILE" bs=${BLOCK_KB}k count=1 skip=$BLOCK seek=$BLOCK conv=notrunc,fsync 2> /dev/null || return 1
+    BLOCK=$((BLOCK + 1))
+    [ $BLOCK -lt $BLOCKS ] && /bin/busybox usleep $PAUSE
+  done
+  return 0
 }
 
 make_note() {

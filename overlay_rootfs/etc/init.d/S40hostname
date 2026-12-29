@@ -9,9 +9,11 @@ case "$1" in
 	  [ ! -f /media/mmc/hostname ] && echo "atomcam" > /media/mmc/hostname
     mount -o bind /media/mmc/hostname /etc/hostname
 	  hostname -F /media/mmc/hostname
+    /scripts/set_hosts.sh
 	;;
   stop)
     umount /etc/hostname
+    umount /etc/hosts
 	;;
   restart|reload)
 	  "$0" stop

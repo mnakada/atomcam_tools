@@ -34,6 +34,7 @@ do
   if [ "$cmd" = "hostname" ] && [ "$params" != "" ]; then
     echo ${params%%.*} > /media/mmc/hostname
     hostname ${params%%.*}
+    /scripts/set_hosts.sh
     if [ "`pidof avahi-daemon`" != "" ]; then
       /usr/sbin/avahi-daemon -k
       /usr/sbin/avahi-daemon -D

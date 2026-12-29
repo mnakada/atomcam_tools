@@ -379,6 +379,22 @@
           <SettingSwitch i18n="update.customZip" v-model="config.CUSTOM_ZIP" />
           <SettingInput v-if="config.CUSTOM_ZIP === 'on'" i18n="update.customZip.URL" :titleOffset="2" :span="10" type="text" v-model="config.CUSTOM_ZIP_URL" placeholder="https://github.com/mnakada/atomcam_tools/releases/latest/download/atomcam_tools.zip" />
 
+          <h3 v-t="'backup.title'" />
+          <SettingButton i18n="backup.save">
+            <ElButton type="primary" size="mini" icon="el-icon-download" :disabled="!config.HWADDR" @click="SaveConfigFile">
+              {{ $t('backup.save.button') }}
+            </ElButton>
+          </SettingButton>
+          <SettingSwitch i18n="backup.secrets" :titleOffset="2" v-model="backupSecrets" />
+          <SettingComment v-if="backupSecrets === 'on'" i18n="backup.note" color="red" />
+          <SettingButton i18n="backup.load">
+            <ElButton type="primary" size="mini" icon="el-icon-upload2" :disabled="!config.HWADDR" @click="$refs.configFile.click()">
+              {{ $t('backup.load.button') }}
+            </ElButton>
+            <input ref="configFile" class="config-file" type="file" @change="LoadConfigFile">
+          </SettingButton>
+          <SettingComment v-if="backupResult" :key="backupResult" :i18n="'backup.' + backupResult" :color="backupResult.match(/^(loaded|saved)/) ? 'green' : 'red'" />
+
           <h3 v-t="'reboot.title'" />
           <SettingSwitch i18n="reboot.periodicRestart" v-model="config.REBOOT" />
           <SettingSchedule v-if="config.REBOOT === 'on'" v-model="reboot" />
@@ -402,6 +418,7 @@
   axios.defaults.headers.post['Content-Type'] = 'application/json;charset=utf-8';
   axios.defaults.headers.post['Access-Control-Allow-Origin'] = '*';
   import md5 from 'js-md5';
+  import { makeConfigFile, parseConfigFile } from '../js/configFile.js';
   import { Drawer, Slider, ButtonGroup, Tabs, TabPane, Progress } from 'element-ui';
   import CameraView from './CameraView.vue';
   import SettingSwitch from './SettingSwitch.vue';
@@ -614,6 +631,8 @@
           endTime: '02:00',
           dayOfWeekSelect: [6],
         },
+        backupSecrets: 'on',
+        backupResult: '', // i18n key of the result of the last file loaded
         latestVer: '',
         drawerVisible: false,
         drawerClosable: false,
@@ -735,103 +754,7 @@
       // eslint-disable-next-line no-console
       console.log('video isp', this.ISPSettings);
 
-      if(this.config.LOCALE && (this.$i18n.availableLocales.indexOf(this.config.LOCALE) >= 0)) {
-        this.$i18n.locale = this.config.LOCALE;
-      } else {
-        this.$i18n.locale = navigator.language.indexOf('en') === 0 ? 'en' : 'ja';
-      }
-
-      if(this.config.DIGEST.length) {
-        this.loginAuth = 'on';
-        this.account = this.config.DIGEST.replace(/:.*$/, '');
-      }
-
-      if(!this.config.HOMEKIT_SETUP_ID.length) {
-        let sid = '';
-        for(let i = 0; i < 4; i++) {
-          sid += String.fromCharCode(Math.floor(Math.random() * 26) + 0x41);
-        }
-        this.config.HOMEKIT_SETUP_ID = sid;
-      }
-      if(!this.config.HOMEKIT_PIN.length) {
-        this.config.HOMEKIT_PIN = Math.floor(Math.random() * 100000000).toString().padStart(8, '0');
-      }
-      if(!this.config.HOMEKIT_DEVICE_ID.length) {
-        this.config.HOMEKIT_DEVICE_ID = this.config.HWADDR;
-      }
-
-      for(let schedule of ['periodicRec', 'alarmRec']) {
-        const confKey = schedule.toUpperCase() + '_SCHEDULE_LIST';
-        const innerKey = schedule + 'Schedule';
-        if(this.config[confKey]) {
-          let index = -1;
-
-          this.$set(this, innerKey, this.config[confKey].split(';').reduce((d, l) => {
-            if(l.search(/\[index_.*\]/) >= 0) {
-              index = l.replace(/^.*_(\d*).*$/, '$1') - 1;
-              d[index] = {};
-              return d;
-            }
-            const ll = l.split(/=/);
-            if(ll[0] === 'Rule') {
-              d[index].dayOfWeekSelect = [];
-              for(let i = 0; i < 7; i++) {
-                if(ll[1] & (2 << i)) d[index].dayOfWeekSelect.push(i);
-              }
-            }
-            if(ll[0] === 'ContinueTime') d[index].continueTimeNum = parseInt(ll[1]);
-            if(ll[0] === 'StartTime') d[index].startTimeNum = parseInt(ll[1]);
-            if((d[index].continueTimeNum != null) && (d[index].startTimeNum != null)) {
-              d[index].startTime = parseInt(d[index].startTimeNum / 60).toString().padStart(2, '0') + ':' + (d[index].startTimeNum % 60).toString().padStart(2, '0');
-              const endTime = d[index].startTimeNum + d[index].continueTimeNum - 1;
-              d[index].endTime = parseInt(endTime / 60).toString().padStart(2, '0') + ':' + (endTime % 60).toString().padStart(2, '0');
-              delete(d[index].continueTimeNum);
-              delete(d[index].startTimeNum);
-            }
-            return d;
-          }, []));
-        }
-      }
-
-      if(this.config.TIMELAPSE_SCHEDULE) {
-        this.timelapseSchedule = this.config.TIMELAPSE_SCHEDULE.split(';').flatMap(schedule => {
-          if(schedule === '') return [];
-          const str = schedule.split(' ');
-          const days = (str[4] || '').split(':');
-          return [{
-            startTime: `${str[1].padStart(2, '0')}:${str[0].padStart(2, '0')}`,
-            dayOfWeekSelect: days.map(d => (parseInt(d) + 6) % 7),
-            interval: str[7],
-            count: str[8],
-          }];
-        });
-      }
-
-      this.cruiseList = (this.config.CRUISE_LIST || '').split(';').reduce((array, cmd) => {
-        const args = cmd.trim().split(' ');
-        if(args[0] === 'move') {
-          array.push({
-            pan: parseInt(args[1]),
-            tilt: parseInt(args[2]),
-            speed: parseInt(args[3] ?? '9'),
-          });
-          return array;
-        }
-        const last = array[array.length - 1];
-        if(!last) return array;
-        if(['detect', 'follow', 'sleep'].indexOf(args[0]) < 0) return array;
-        last.wait = parseInt(args[1]);
-        last.timeout = parseInt(args[2]);
-        last.followingSpeed = parseInt(args[3] ?? '9');
-        last.detect = true;
-        last.follow = true;
-        if(args[0] === 'follow') return array;
-        last.follow = false;
-        if(args[0] === 'detect') return array;
-        last.detect = false;
-        return array;
-      }, []);
-
+      this.ConfigToForm();
       this.GetCameraProperty();
 
       const data = (await axios.get('./cgi-bin/watermark.cgi', { responseType: 'arraybuffer' }).catch(err => {
@@ -882,15 +805,6 @@
         this.tilt = Math.round(parseFloat(pos[1]));
         this.reportedPos = { pan: this.pan, tilt: this.tilt };
         this.posValid = true;
-      }
-
-      if(this.config.REBOOT_SCHEDULE) {
-        const str = this.config.REBOOT_SCHEDULE.split(' ');
-        const days = (str[4] || '').split(':');
-        this.reboot = {
-          startTime: `${str[1].padStart(2, '0')}:${str[0].padStart(2, '0')}`,
-          dayOfWeekSelect: days.map(d => (parseInt(d) + 6) % 7),
-        };
       }
 
       setInterval(async () => {
@@ -949,6 +863,113 @@
       window.addEventListener('resize', this.ResizeEvent.bind(this));
     },
     methods: {
+      // set what the page shows from this.config: the reverse of the first half of Submit()
+      ConfigToForm() {
+        if(this.config.LOCALE && (this.$i18n.availableLocales.indexOf(this.config.LOCALE) >= 0)) {
+          this.$i18n.locale = this.config.LOCALE;
+        } else {
+          this.$i18n.locale = navigator.language.indexOf('en') === 0 ? 'en' : 'ja';
+        }
+
+        this.loginAuth = this.config.DIGEST.length ? 'on' : 'off';
+        this.account = this.config.DIGEST.replace(/:.*$/, '');
+        this.password = '';
+
+        if(!this.config.HOMEKIT_SETUP_ID.length) {
+          let sid = '';
+          for(let i = 0; i < 4; i++) {
+            sid += String.fromCharCode(Math.floor(Math.random() * 26) + 0x41);
+          }
+          this.config.HOMEKIT_SETUP_ID = sid;
+        }
+        if(!this.config.HOMEKIT_PIN.length) {
+          this.config.HOMEKIT_PIN = Math.floor(Math.random() * 100000000).toString().padStart(8, '0');
+        }
+        if(!this.config.HOMEKIT_DEVICE_ID.length) {
+          this.config.HOMEKIT_DEVICE_ID = this.config.HWADDR;
+        }
+
+        for(let schedule of ['periodicRec', 'alarmRec']) {
+          const confKey = schedule.toUpperCase() + '_SCHEDULE_LIST';
+          const innerKey = schedule + 'Schedule';
+          if(this.config[confKey]) {
+            let index = -1;
+
+            this.$set(this, innerKey, this.config[confKey].split(';').reduce((d, l) => {
+              if(l.search(/\[index_.*\]/) >= 0) {
+                index = l.replace(/^.*_(\d*).*$/, '$1') - 1;
+                d[index] = {};
+                return d;
+              }
+              const ll = l.split(/=/);
+              if(ll[0] === 'Rule') {
+                d[index].dayOfWeekSelect = [];
+                for(let i = 0; i < 7; i++) {
+                  if(ll[1] & (2 << i)) d[index].dayOfWeekSelect.push(i);
+                }
+              }
+              if(ll[0] === 'ContinueTime') d[index].continueTimeNum = parseInt(ll[1]);
+              if(ll[0] === 'StartTime') d[index].startTimeNum = parseInt(ll[1]);
+              if((d[index].continueTimeNum != null) && (d[index].startTimeNum != null)) {
+                d[index].startTime = parseInt(d[index].startTimeNum / 60).toString().padStart(2, '0') + ':' + (d[index].startTimeNum % 60).toString().padStart(2, '0');
+                const endTime = d[index].startTimeNum + d[index].continueTimeNum - 1;
+                d[index].endTime = parseInt(endTime / 60).toString().padStart(2, '0') + ':' + (endTime % 60).toString().padStart(2, '0');
+                delete(d[index].continueTimeNum);
+                delete(d[index].startTimeNum);
+              }
+              return d;
+            }, []));
+          }
+        }
+
+        if(this.config.TIMELAPSE_SCHEDULE) {
+          this.timelapseSchedule = this.config.TIMELAPSE_SCHEDULE.split(';').flatMap(schedule => {
+            if(schedule === '') return [];
+            const str = schedule.split(' ');
+            const days = (str[4] || '').split(':');
+            return [{
+              startTime: `${str[1].padStart(2, '0')}:${str[0].padStart(2, '0')}`,
+              dayOfWeekSelect: days.map(d => (parseInt(d) + 6) % 7),
+              interval: str[7],
+              count: str[8],
+            }];
+          });
+        }
+
+        this.cruiseList = (this.config.CRUISE_LIST || '').split(';').reduce((array, cmd) => {
+          const args = cmd.trim().split(' ');
+          if(args[0] === 'move') {
+            array.push({
+              pan: parseInt(args[1]),
+              tilt: parseInt(args[2]),
+              speed: parseInt(args[3] ?? '9'),
+            });
+            return array;
+          }
+          const last = array[array.length - 1];
+          if(!last) return array;
+          if(['detect', 'follow', 'sleep'].indexOf(args[0]) < 0) return array;
+          last.wait = parseInt(args[1]);
+          last.timeout = parseInt(args[2]);
+          last.followingSpeed = parseInt(args[3] ?? '9');
+          last.detect = true;
+          last.follow = true;
+          if(args[0] === 'follow') return array;
+          last.follow = false;
+          if(args[0] === 'detect') return array;
+          last.detect = false;
+          return array;
+        }, []);
+
+        if(this.config.REBOOT_SCHEDULE) {
+          const str = this.config.REBOOT_SCHEDULE.split(' ');
+          const days = (str[4] || '').split(':');
+          this.reboot = {
+            startTime: `${str[1].padStart(2, '0')}:${str[0].padStart(2, '0')}`,
+            dayOfWeekSelect: days.map(d => (parseInt(d) + 6) % 7),
+          };
+        }
+      },
       ResizeEvent() {
         const svg = document.querySelector('.image-svg');
         this.$set(this.motionArea, 'scaleX', ((svg?.clientWidth ?? 99) - 10) / 99);
@@ -1239,6 +1260,46 @@
       MoveInit() {
         this.Exec('moveinit');
       },
+      SaveConfigFile() {
+        const url = URL.createObjectURL(new Blob([makeConfigFile(this.oldConfig, this.backupSecrets === 'on')], { type: 'application/octet-stream' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${this.oldConfig.HOSTNAME}_hack.ini`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      },
+      // only fill in the page: the user checks it and saves it with Submit()
+      async LoadConfigFile(ev) {
+        const file = ev.target.files[0];
+        if(!file) return;
+        this.backupResult = '';
+        const text = (file.size < 100000) ? await file.text().catch(() => '') : '';
+        ev.target.value = ''; // the same file can be selected again
+        const res = parseConfigFile(text, this.config);
+        if(res.error) {
+          this.backupResult = res.error;
+          return;
+        }
+        // SettingSchedule keeps the state it was created with: remove the old ones first
+        this.periodicRecSchedule = [];
+        this.alarmRecSchedule = [];
+        await this.$nextTick();
+        const config = this.config;
+        try {
+          this.config = Object.assign({}, config, res.values);
+          this.ConfigToForm();
+        } catch(err) {
+          // eslint-disable-next-line no-console
+          console.log('LoadConfigFile', err);
+          this.config = config;
+          this.ConfigToForm();
+          this.backupResult = 'invalid';
+          return;
+        }
+        this.backupResult = res.otherCamera ? 'loadedOther' : 'loaded';
+      },
       DoReboot() {
         this.drawerComment = 'rebooting';
         this.progress = -1;
@@ -1524,6 +1585,7 @@
         if(this.config.DIGEST !== this.oldConfig.DIGEST) execCmds.push('lighttpd');
 
         this.oldConfig = Object.assign({}, this.config);
+        if(this.backupResult.indexOf('loaded') === 0) this.backupResult = 'saved';
         if(execCmds.length) {
           this.drawerComment = 'executing';
           this.progress = -1;
@@ -1555,6 +1617,10 @@
 </script>
 
 <style scoped>
+  .config-file {
+    display: none;
+  }
+
   .title {
     display: flex;
     justify-content: space-between;

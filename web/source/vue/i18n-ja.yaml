@@ -515,6 +515,41 @@ update:
       title: URL
       tooltip: カスタム更新ZIPファイルの読み込みURLを指定します
 
+backup:
+  title: 設定のバックアップ
+  save:
+    title: 設定の保存
+    tooltip: 保存済みの設定(hack.ini)をファイルにダウンロードします
+    button: 保存
+  secrets:
+    title: パスワード類を含める
+    tooltip: 各パスワード、HomeKitのPIN、RTMP・Webhook・通知・カスタム更新のURLを含めます。含めない場合、読み込んだ時に今の値が残ります
+  note:
+    title: ' '
+    comment: パスワードがそのまま入ったファイルになります。他の人に渡さないでください。
+  load:
+    title: 設定の読み込み
+    tooltip: 保存したファイルの内容を画面に反映します。「設定」ボタンを押すまで保存されません
+    button: 読み込み
+  loaded:
+    title: ' '
+    comment: ファイルの内容を画面に反映しました。まだ保存されていません。内容を確認して「設定」ボタンを押してください。
+  loadedOther:
+    title: ' '
+    comment: 別のカメラのファイルなので、デバイス名とHomeKitのID、PIN以外を画面に反映しました。まだ保存されていません。内容を確認して「設定」ボタンを押してください。
+  saved:
+    title: ' '
+    comment: 設定を保存しました。すべての設定を反映するために、リブートしてください。
+  invalid:
+    title: ' '
+    comment: 設定のファイルではないため、読み込みませんでした。
+  old:
+    title: ' '
+    comment: 古い形式のファイルのため、読み込みませんでした。ファイル名をhack.iniにしてSD-Cardに入れ、カメラを起動すると新しい形式に変換されます。
+  new:
+    title: ' '
+    comment: 新しいバージョンのatomcam_toolsのファイルのため、読み込みませんでした。先にUpdateしてください。
+
 reboot:
   title: 再起動
   periodicRestart:

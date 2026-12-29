@@ -516,6 +516,41 @@ update:
       title: URL
       tooltip: the url of the custom zipfile
 
+backup:
+  title: Backup of the settings
+  save:
+    title: Save the settings
+    tooltip: Download the saved settings (hack.ini) as a file
+    button: Save
+  secrets:
+    title: Include passwords
+    tooltip: Include the passwords, the HomeKit PIN and the URLs of RTMP, Webhook, notification and custom update. Without them, loading the file keeps the current ones
+  note:
+    title: ' '
+    comment: The file contains the passwords as they are. Do not give it to others.
+  load:
+    title: Load the settings
+    tooltip: Fill in this page from a saved file. Nothing is saved until you press Submit
+    button: Load
+  loaded:
+    title: ' '
+    comment: The page is filled in from the file, but not saved yet. Check it and press Submit.
+  loadedOther:
+    title: ' '
+    comment: The file is from another camera, so the page is filled in except the device name and the ID and PIN of HomeKit. It is not saved yet. Check it and press Submit.
+  saved:
+    title: ' '
+    comment: The settings are saved. Reboot the camera to apply all of them.
+  invalid:
+    title: ' '
+    comment: Not loaded, as it is not a file of the settings.
+  old:
+    title: ' '
+    comment: Not loaded, as the file has an old format. Put it on the SD-Card as hack.ini and start the camera to convert it.
+  new:
+    title: ' '
+    comment: Not loaded, as the file is from a newer version of atomcam_tools. Update first.
+
 reboot:
   title: Reboot
   periodicRestart:

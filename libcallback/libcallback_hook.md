@@ -6,6 +6,20 @@ iCamera_appの起動時にLD_PRELOADで読み込ませることでdynamic link�
 
 
 
+### access.c
+
+##### hook point
+
+```C
+libc : int access(const char *path, int mode)
+```
+
+libimp.soのIMP_Encoder_GetStreamは1フレーム毎にデバッグ用のファイル/mnt/mountdir/dump.bsの有無を調べる。/mntにはNASをmountしているため、約1秒毎にNASへの問い合わせになり、映像のthreadが返事を待つ。WiFiが弱いと待ち時間がエンコーダーのバッファの分を超えて、次のフレームがエンコードされずに抜ける。
+
+このファイルだけはNASに問い合わせずに、無い(ENOENT)と返す。
+
+
+
 ### command.c
 
 コマンドを受け付けるためのIF。
